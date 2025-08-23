@@ -1,0 +1,12 @@
+
+version: "3.9"
+services:
+  redactor:
+    build: .
+    image: inp/redactor-local:v0.3
+    container_name: inp-redactor-local
+    environment:
+      - TMP_DIR=/tmp/inp-redactor
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

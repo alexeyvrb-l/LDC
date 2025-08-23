@@ -1,0 +1,261 @@
+
+import re
+import os
+import io
+import zipfile
+from typing import Literal
+from email import policy
+from email.parser import BytesParser
+from email.generator import BytesGenerator
+from docx import Document
+
+# Optional: Natasha
+USE_NATASHA = True
+try:
+    from natasha import (
+        Segmenter, MorphVocab,
+        NewsEmbedding, NewsMorphTagger, NewsNERTagger, Doc
+    )
+    _natasha_ok = True
+    _segmenter = Segmenter()
+    _morph_vocab = MorphVocab()
+    _emb = NewsEmbedding()
+    _morph_tagger = NewsMorphTagger(_emb)
+    _ner_tagger = NewsNERTagger(_emb)
+except Exception:
+    _natasha_ok = False
+
+SupportedType = Literal["docx", "txt", "eml"]
+
+# --- Whitelist (не маскировать) ---
+WHITELIST = {
+    "Российская Федерация",
+}
+
+# --- Regex patterns ---
+RE_EMAIL = re.compile(r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
+RE_PHONE = re.compile(r'(?:(?:(?:\+7|8)\s?)?\(?\d{3}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2})')
+RE_PASSPORT = re.compile(r'\b\d{4}\s?\d{6}\b')
+RE_SNILS = re.compile(r'\b\d{3}-\d{3}-\d{3}\s?\d{2}\b')
+RE_INN_10_12 = re.compile(r'\b\d{10}\b|\b\d{12}\b')
+RE_OGRNIP = re.compile(r'\b\d{15}\b')
+RE_OGRN = re.compile(r'\b\d{13}\b')
+RE_BIC = re.compile(r'\b\d{9}\b')
+RE_RS = re.compile(r'\b\d{20}\b')
+RE_CARD = re.compile(r'\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b')
+RE_UUID = re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)
+
+# Контекстные суммы
+RE_AMOUNT_CTX = re.compile(r'(?i)(?P<prefix>\b(стоимость|цена|ставка|оклад|зарплат[аы]?|вознаграждение|fee|amount|budget)\b[^0-9]{0,20})(?P<num>\d{1,3}(?:[ \u00A0]?\d{3})*(?:[.,]\d{1,2})?)')
+
+# Контекстные даты d.m.Y
+RE_DATE = re.compile(r'\b(\d{2}\.\d{2}\.\d{4})\b')
+
+# Договор/Доверенность «№ … от дд.мм.гггг»
+RE_CONTRACT = re.compile(r'(?i)\b(договор|контракт)\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{2}\.\d{2}\.\d{4}))?')
+RE_POA = re.compile(r'(?i)\bдоверенн(ость|ости)\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{2}\.\d{2}\.\d{4}))?')
+
+# Паспорт: код подразделения ddd-ddd (в контексте)
+RE_PASSPORT_DIV = re.compile(r'(?i)(код подразделения)\s*[:№]?\s*(\d{3}-\d{3})')
+# Паспорт: дата выдачи
+RE_PASSPORT_DATE = re.compile(r'(?i)(дата выдачи|выдан(?:а|))\s*[:]?[\s]*(\d{2}\.\d{2}\.\d{4})')
+# Паспорт: орган выдачи
+RE_PASSPORT_ISSUER = re.compile(r'(?i)(орган выдачи|уфмс|овд)\s*[:\-]?\s*([A-Za-zА-Яа-яё0-9 .,"«»\-]+)')
+
+# Дата рождения (контекст)
+RE_BIRTHDATE = re.compile(r'(?i)(дата рождения|рожд[.\s:]*)\s*(\d{2}\.\d{2}\.\d{4})')
+
+MASKS = {
+    'EMAIL': '[EMAIL]',
+    'PHONE': '[PHONE]',
+    'PASSPORT': '[PASSPORT]',
+    'SNILS': '[SNILS]',
+    'INN': '[INN]',
+    'OGRN': '[OGRN]',
+    'OGRNIP': '[OGRNIP]',
+    'BIC': '[BIC]',
+    'ACC': '[ACC]',
+    'CARD': '[CARD]',
+    'AMOUNT': '[AMOUNT]',
+    'NAME': '[NAME]',
+    'ORG': '[ORG]',
+    'ADDRESS': '[ADDRESS]',
+    'UUID': '[UUID]',
+    'CONTRACT': '[CONTRACT]',
+    'POA': '[POA]',
+    'DATE': '[DATE]',
+    'BIRTHDATE': '[BIRTHDATE]',
+    'PASSPORT_DIV': '[PASSPORT_DIV]',
+    'PASSPORT_DATE': '[PASSPORT_DATE]',
+    'PASSPORT_ISSUER': '[PASSPORT_ISSUER]',
+}
+
+def natasha_mask(text: str) -> str:
+    if not _natasha_ok:
+        return text
+    doc = Doc(text)
+    doc.segment(_segmenter)
+    doc.tag_morph(_morph_tagger)
+    doc.tag_ner(_ner_tagger)
+    spans = list(doc.spans)
+    # Normalize
+    for span in spans:
+        span.normalize(_morph_vocab)
+    # Replace from end to start to keep offsets
+    spans_sorted = sorted(spans, key=lambda s: s.start, reverse=True)
+    out = text
+    for s in spans_sorted:
+        value = out[s.start:s.stop]
+        if value in WHITELIST:
+            continue
+        if s.type == 'PER':
+            out = out[:s.start] + MASKS['NAME'] + out[s.stop:]
+        elif s.type == 'ORG':
+            out = out[:s.start] + MASKS['ORG'] + out[s.stop:]
+        elif s.type in ('LOC', 'GPE'):
+            # адреса и топонимы — считаем адресными данными
+            out = out[:s.start] + MASKS['ADDRESS'] + out[s.stop:]
+    return out
+
+def mask_contextual(text: str) -> str:
+    # UUID
+    text = RE_UUID.sub(MASKS['UUID'], text)
+    # Amounts
+    text = RE_AMOUNT_CTX.sub(lambda m: m.group('prefix') + MASKS['AMOUNT'], text)
+    # Contract
+    def _contract_sub(m):
+        return f"{m.group(1).capitalize()} {MASKS['CONTRACT']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
+    text = RE_CONTRACT.sub(_contract_sub, text)
+    # Power of attorney
+    def _poa_sub(m):
+        return f"Доверенность {MASKS['POA']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
+    text = RE_POA.sub(_poa_sub, text)
+    # Passport division code
+    text = RE_PASSPORT_DIV.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DIV']}", text)
+    # Passport issue date
+    text = RE_PASSPORT_DATE.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DATE']}", text)
+    # Passport issuer (truncate at line end/comma)
+    def _issuer_sub(m):
+        prefix = m.group(1)
+        return f"{prefix} {MASKS['PASSPORT_ISSUER']}"
+    text = RE_PASSPORT_ISSUER.sub(_issuer_sub, text)
+    # Birthdate
+    text = RE_BIRTHDATE.sub(lambda m: f"{m.group(1)} {MASKS['BIRTHDATE']}", text)
+    return text
+
+def mask_primitives(text: str) -> str:
+    text = RE_EMAIL.sub(MASKS['EMAIL'], text)
+    text = RE_PHONE.sub(MASKS['PHONE'], text)
+    text = RE_PASSPORT.sub(MASKS['PASSPORT'], text)
+    text = RE_SNILS.sub(MASKS['SNILS'], text)
+    text = RE_CARD.sub(MASKS['CARD'], text)
+    text = RE_RS.sub(MASKS['ACC'], text)
+    text = RE_BIC.sub(MASKS['BIC'], text)
+    text = RE_OGRNIP.sub(MASKS['OGRNIP'], text)
+    text = RE_OGRN.sub(MASKS['OGRN'], text)
+    text = RE_INN_10_12.sub(MASKS['INN'], text)
+    return text
+
+def mask_text(text: str) -> str:
+    if not text:
+        return text
+    # Natasha first (PER/ORG/ADDR) to avoid capital-word over-masking
+    t = natasha_mask(text)
+    # Contextual items
+    t = mask_contextual(t)
+    # Primitive patterns
+    t = mask_primitives(t)
+    return t
+
+# --- DOCX helpers ---
+
+def _clean_docx_text(doc: Document):
+    for p in doc.paragraphs:
+        if p.text:
+            p.text = mask_text(p.text)
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                if cell.text:
+                    cell.text = mask_text(cell.text)
+
+def _strip_revisions_comments_docx(in_path: str, out_path: str):
+    # Open docx as zip, filter XML
+    with zipfile.ZipFile(in_path, 'r') as zin:
+        with zipfile.ZipFile(out_path, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename.startswith('word/') and item.filename.endswith('.xml'):
+                    text = data.decode('utf-8', errors='ignore')
+                    # Remove comments and references
+                    text = re.sub(r'<w:commentRangeStart[^>]*/>', '', text)
+                    text = re.sub(r'<w:commentRangeEnd[^>]*/>', '', text)
+                    text = re.sub(r'<w:commentReference[^>]*/>', '', text)
+                    # Remove tracked changes
+                    text = re.sub(r'</?w:ins[^>]*>', '', text)
+                    text = re.sub(r'</?w:del[^>]*>', '', text)
+                    text = re.sub(r'</?w:moveFrom[^>]*>', '', text)
+                    text = re.sub(r'</?w:moveTo[^>]*>', '', text)
+                    data = text.encode('utf-8')
+                # Skip comments.xml entirely
+                if item.filename in ('word/comments.xml', 'word/commentsExtended.xml'):
+                    continue
+                zout.writestr(item, data)
+
+def _clean_docx(path: str) -> str:
+    doc = Document(path)
+    _clean_docx_text(doc)
+    tmp = path.replace(".docx", "_tmp.docx")
+    doc.save(tmp)
+    out = path.replace(".docx", "_cleaned.docx")
+    _strip_revisions_comments_docx(tmp, out)
+    try:
+        os.remove(tmp)
+    except Exception:
+        pass
+    return out
+
+# --- TXT ---
+def _clean_txt(path: str) -> str:
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        data = f.read()
+    data = mask_text(data)
+    out = path.replace(".txt", "_cleaned.txt")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(data)
+    return out
+
+# --- EML ---
+def _clean_eml(path: str) -> str:
+    with open(path, "rb") as f:
+        msg = BytesParser(policy=policy.default).parse(f)
+    def process_part(part):
+        if part.get_content_maintype() == "text":
+            payload = part.get_content()
+            if isinstance(payload, bytes):
+                try:
+                    payload = payload.decode(part.get_content_charset() or "utf-8", errors="ignore")
+                except Exception:
+                    payload = payload.decode("utf-8", errors="ignore")
+            payload = mask_text(payload)
+            part.set_content(payload, subtype=part.get_content_subtype(), charset="utf-8")
+    if msg.is_multipart():
+        for part in msg.iter_parts():
+            process_part(part)
+    else:
+        process_part(msg)
+    out = path.replace(".eml", "_cleaned.eml")
+    with open(out, "wb") as f:
+        BytesGenerator(f, policy=policy.default).flatten(msg)
+    return out
+
+def clean_file(src_path: str, profile: str = "generic") -> str:
+    suffix = src_path.lower().split(".")[-1]
+    if suffix == "docx":
+        return _clean_docx(src_path)
+    elif suffix == "txt":
+        return _clean_txt(src_path)
+    elif suffix == "eml":
+        return _clean_eml(src_path)
+    else:
+        raise ValueError("Unsupported format")
