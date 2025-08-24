@@ -3,13 +3,14 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <title>LDC (by legal team) v0.5</title>
+  <title>LexClean</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
   <div class="wrap">
-    <h1>LDC (by legal team) v0.5</h1>
+    <h1>LexClean</h1>
+    <p class="subtitle">by INP legal team, v 0.6</p>
     <p>Загрузите файл (DOCX / TXT / EML) — получите очищенный файл обратно.</p>
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
       <input type="file" name="file" id="file" required />
@@ -18,10 +19,10 @@
       <div class="settings">
         <h2>Настройки</h2>
         {% for val, label in data_types %}
-        <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label><br/>
+        <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
         {% endfor %}
         <p style="margin-top:1em">
-          <label><input type="checkbox" id="select_all" /> Выделить всё</label><br/>
+          <label><input type="checkbox" id="select_all" /> Выделить всё</label>
           <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
         </p>
         <button type="button" id="save">Сохранить</button>

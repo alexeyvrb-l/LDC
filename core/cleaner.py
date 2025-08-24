@@ -45,8 +45,18 @@ except FileNotFoundError:
 
 # Токенизация и маркеры белого списка
 RE_WORD = re.compile(r"\b[\w-]+\b", re.UNICODE)
-_WL_MARK = "__WL{}__"
-RE_WL_MARK = re.compile(r"__WL\d+__")
+
+def _make_wl_mark(idx: int) -> str:
+    s = ""
+    while True:
+        idx, rem = divmod(idx, 26)
+        s = chr(ord('A') + rem) + s
+        if idx == 0:
+            break
+        idx -= 1
+    return f"__WL{s}__"
+
+RE_WL_MARK = re.compile(r"__WL[A-Z]+__")
 
 
 def _lemmatize(word: str) -> str:
@@ -69,7 +79,7 @@ def _protect_whitelist(text: str) -> Tuple[str, Dict[str, str]]:
         word = m.group(0)
         lemma = _lemmatize(word)
         if word.lower() in WHITELIST or lemma in WHITELIST:
-            marker = _WL_MARK.format(len(markers))
+            marker = _make_wl_mark(len(markers))
             markers[marker] = word
             return marker
         return word
