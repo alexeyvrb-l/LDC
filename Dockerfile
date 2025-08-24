@@ -19,6 +19,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY core /app/core
 COPY interface /app/interface
+COPY whitelist.txt /app/
 RUN mkdir -p $TMP_DIR
 
 EXPOSE 8000
