@@ -4,7 +4,7 @@ import os
 import io
 import zipfile
 from pathlib import Path
-from typing import Literal, Optional, Set, List, Tuple
+from typing import Literal, Optional, Set, List, Tuple, Dict
 from email import policy
 from email.parser import BytesParser
 from email.generator import BytesGenerator
@@ -42,6 +42,45 @@ try:
         WHITELIST = {line.strip().lower() for line in f if line.strip()}
 except FileNotFoundError:
     WHITELIST = set()
+
+# Токенизация и маркеры белого списка
+RE_WORD = re.compile(r"\b[\w-]+\b", re.UNICODE)
+_WL_MARK = "__WL{}__"
+RE_WL_MARK = re.compile(r"__WL\d+__")
+
+
+def _lemmatize(word: str) -> str:
+    w = word.lower()
+    lemma = w
+    try:
+        if globals().get("_morph_vocab"):
+            lemma = _morph_vocab.lemmatize(w)
+        elif _pymorphy:
+            lemma = _pymorphy.normal_forms(w)[0]
+    except Exception:
+        lemma = w
+    return lemma
+
+
+def _protect_whitelist(text: str) -> Tuple[str, Dict[str, str]]:
+    markers: Dict[str, str] = {}
+
+    def _repl(m: re.Match) -> str:
+        word = m.group(0)
+        lemma = _lemmatize(word)
+        if word.lower() in WHITELIST or lemma in WHITELIST:
+            marker = _WL_MARK.format(len(markers))
+            markers[marker] = word
+            return marker
+        return word
+
+    return RE_WORD.sub(_repl, text), markers
+
+
+def _restore_whitelist(text: str, markers: Dict[str, str]) -> str:
+    for marker, word in markers.items():
+        text = text.replace(marker, word)
+    return text
 
 # --- Regex patterns ---
 RE_EMAIL = re.compile(r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
@@ -239,7 +278,22 @@ def mask_contextual(text: str, mask_keys: Set[str]) -> Tuple[str, List[Tuple[int
                 exclude_dates.append((m.start(2), m.end(2)))
     if 'ADDRESS' in mask_keys:
         def _addr_sub(m):
-            return f"{m.group(1)}{MASKS['ADDRESS']}" if m.group(2).strip() else m.group(0)
+            tail = m.group(2)
+            prefix = ''
+            rest = tail
+            while True:
+                m_marker = RE_WL_MARK.match(rest)
+                if not m_marker:
+                    break
+                prefix += m_marker.group(0)
+                rest = rest[m_marker.end():]
+                m_delim = re.match(r'[:\s,-]*', rest)
+                if m_delim:
+                    prefix += m_delim.group(0)
+                    rest = rest[m_delim.end():]
+            if rest.strip():
+                return f"{m.group(1)}{prefix}{MASKS['ADDRESS']}"
+            return m.group(1) + tail
         text = RE_ADDRESS_CTX.sub(_addr_sub, text)
     return text, exclude_dates
 
@@ -285,10 +339,12 @@ def mask_text(text: str, enabled_types: Set[str]) -> str:
     mask_keys: Set[str] = set()
     for ttype in enabled_types:
         mask_keys.update(TYPE_TO_MASKS.get(ttype, set()))
-    t = natasha_mask(text, mask_keys)
+    t, markers = _protect_whitelist(text)
+    t = natasha_mask(t, mask_keys)
     t, exclude = mask_contextual(t, mask_keys)
     t = mask_primitives(t, mask_keys, exclude)
     t = RE_MASKED_MULTI.sub(MASKS['ADDRESS'], t)
+    t = _restore_whitelist(t, markers)
     return t
 
 # --- DOCX helpers ---
