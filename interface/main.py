@@ -1,10 +1,10 @@
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request, BackgroundTasks, Form
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Optional
+from typing import Optional, List
 from uuid import uuid4
 import os
 from pathlib import Path
@@ -30,16 +30,32 @@ os.makedirs(TMP_DIR, exist_ok=True)
 
 SUPPORTED = ("docx", "txt", "eml")
 
+DATA_TYPES = [
+    ("arbitrary_dates", "Произвольные даты"),
+    ("person_names", "Имена физических лиц"),
+    ("organization_names", "Наименования организаций"),
+    ("addresses", "Адреса (включая топонимы)"),
+    ("emails", "Адреса электронной почты"),
+    ("phones", "Номера телефонов"),
+    ("passport_data", "Паспортные данные"),
+    ("birth_dates", "Даты рождения"),
+    ("organization_details", "Реквизиты организацией"),
+    ("bank_details", "Банковские реквизиты"),
+    ("amounts", "Суммы денег"),
+    ("contracts", "Номера и даты договоров"),
+    ("poa", "Номера и даты доверенностей"),
+]
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request, "supported": ", ".join(SUPPORTED)})
+    return templates.TemplateResponse("index.html", {"request": request, "supported": ", ".join(SUPPORTED), "data_types": DATA_TYPES})
 
 @app.post("/clean")
-async def clean(background_tasks: BackgroundTasks, profile: Optional[str] = "generic", file: UploadFile = File(...)):
+async def clean(background_tasks: BackgroundTasks, profile: Optional[str] = "generic", types: List[str] = Form(None), file: UploadFile = File(...)):
     filename = file.filename or "upload"
     suffix = filename.lower().split(".")[-1]
     if suffix not in SUPPORTED:
@@ -55,8 +71,9 @@ async def clean(background_tasks: BackgroundTasks, profile: Optional[str] = "gen
     with open(src_path, "wb") as f:
         f.write(content)
 
+    enabled = set(types or [])
     try:
-        cleaned_path = clean_file(src_path, profile=profile or "generic")
+        cleaned_path = clean_file(src_path, profile=profile or "generic", enabled_types=enabled)
     except Exception as e:
         os.remove(src_path)
         return JSONResponse(status_code=500, content={"error": f"cleaning_failed: {type(e).__name__}"})
