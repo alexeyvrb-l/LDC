@@ -53,8 +53,11 @@ RE_UUID = re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 # Контекстные суммы
 RE_AMOUNT_CTX = re.compile(r'(?i)(?P<prefix>\b(стоимость|цена|ставка|оклад|зарплат[аы]?|вознаграждение|fee|amount|budget)\b[^0-9]{0,20})(?P<num>\d{1,3}(?:[ \u00A0]?\d{3})*(?:[.,]\d{1,2})?)')
 
-# Контекстные даты d.m.Y
-RE_DATE = re.compile(r'\b(\d{2}\.\d{2}\.\d{4})\b')
+# Даты в числовых форматах (dd/mm/yy, mm.dd.yyyy и т.п.)
+RE_DATE_NUMERIC = re.compile(r'\b(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})|\d{4}[./-]\d{1,2}[./-]\d{1,2})\b')
+# Даты с названиями месяцев ("дд" месяц гг)
+_MONTHS = "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря"
+RE_DATE_TEXT = re.compile(rf'(?<!\d)"?\d{{1,2}}"?(?:\s|\u00A0)?(?:{_MONTHS})(?:\s|\u00A0)?\d{{2,4}}\b', re.I)
 
 # Договор/Доверенность «№ … от дд.мм.гггг»
 RE_CONTRACT = re.compile(r'(?i)\b(договор|контракт)\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{2}\.\d{2}\.\d{4}))?')
@@ -75,32 +78,34 @@ RE_ADDRESS_CTX = re.compile(
     r'(?i)(\b(?:адрс|юридический адрес|фактический адрес|почтовый адрес|адрес регистрации|адрес проживания|адрес фактического проживания|адрес места нахождения|адрес местонахождения)\b[:\s,-]*)([^\n\r]*)'
 )
 
-# Повторяющиеся маркеры адресов
-RE_ADDRESS_MULTI = re.compile(r'\[ADDRESS\](?:[\s,;]*\[ADDRESS\])+')
+# Повторяющиеся маркеры
+RE_MASKED_MULTI = re.compile(r'\[MASKED\](?:[\s,;]*\[MASKED\])+')
 
+_MASKED = '[MASKED]'
+_DATE = '[DATE]'
 MASKS = {
-    'EMAIL': '[EMAIL]',
-    'PHONE': '[PHONE]',
-    'PASSPORT': '[PASSPORT]',
-    'SNILS': '[SNILS]',
-    'INN': '[INN]',
-    'OGRN': '[OGRN]',
-    'OGRNIP': '[OGRNIP]',
-    'BIC': '[BIC]',
-    'ACC': '[ACC]',
-    'CARD': '[CARD]',
-    'AMOUNT': '[AMOUNT]',
-    'NAME': '[NAME]',
-    'ORG': '[ORG]',
-    'ADDRESS': '[ADDRESS]',
-    'UUID': '[UUID]',
-    'CONTRACT': '[CONTRACT]',
-    'POA': '[POA]',
-    'DATE': '[DATE]',
-    'BIRTHDATE': '[BIRTHDATE]',
-    'PASSPORT_DIV': '[PASSPORT_DIV]',
-    'PASSPORT_DATE': '[PASSPORT_DATE]',
-    'PASSPORT_ISSUER': '[PASSPORT_ISSUER]',
+    'EMAIL': _MASKED,
+    'PHONE': _MASKED,
+    'PASSPORT': _MASKED,
+    'SNILS': _MASKED,
+    'INN': _MASKED,
+    'OGRN': _MASKED,
+    'OGRNIP': _MASKED,
+    'BIC': _MASKED,
+    'ACC': _MASKED,
+    'CARD': _MASKED,
+    'AMOUNT': _MASKED,
+    'NAME': _MASKED,
+    'ORG': _MASKED,
+    'ADDRESS': _MASKED,
+    'UUID': _MASKED,
+    'CONTRACT': _MASKED,
+    'POA': _MASKED,
+    'PASSPORT_DIV': _MASKED,
+    'PASSPORT_ISSUER': _MASKED,
+    'DATE': _DATE,
+    'BIRTHDATE': _DATE,
+    'PASSPORT_DATE': _DATE,
 }
 
 def natasha_mask(text: str) -> str:
@@ -185,6 +190,8 @@ def mask_primitives(text: str) -> str:
     text = RE_OGRNIP.sub(MASKS['OGRNIP'], text)
     text = RE_OGRN.sub(MASKS['OGRN'], text)
     text = RE_INN_10_12.sub(MASKS['INN'], text)
+    text = RE_DATE_NUMERIC.sub(MASKS['DATE'], text)
+    text = RE_DATE_TEXT.sub(MASKS['DATE'], text)
     return text
 
 def mask_text(text: str) -> str:
@@ -196,8 +203,8 @@ def mask_text(text: str) -> str:
     t = mask_contextual(t)
     # Primitive patterns
     t = mask_primitives(t)
-    # Collapse consecutive address markers
-    t = RE_ADDRESS_MULTI.sub(MASKS['ADDRESS'], t)
+    # Collapse consecutive markers
+    t = RE_MASKED_MULTI.sub(MASKS['ADDRESS'], t)
     return t
 
 # --- DOCX helpers ---
