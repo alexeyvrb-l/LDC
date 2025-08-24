@@ -3,6 +3,7 @@ import re
 import os
 import io
 import zipfile
+from pathlib import Path
 from typing import Literal
 from email import policy
 from email.parser import BytesParser
@@ -28,34 +29,13 @@ except Exception:
 SupportedType = Literal["docx", "txt", "eml"]
 
 # --- Whitelist (не маскировать) ---
-WHITELIST = {
-    "акт",
-    "беларусь",
-    "договор",
-    "дополнительное соглашение",
-    "допсоглашение",
-    "заказ",
-    "заказчик",
-    "заявка",
-    "исполнитель",
-    "клиент",
-    "контактный",
-    "оператор",
-    "отчет",
-    "отчетный период",
-    "поставщик",
-    "подрядчик",
-    "рб",
-    "республика беларусь",
-    "рф",
-    "российская федерация",
-    "расчетный период",
-    "спецификация",
-    "сторона",
-    "услуга",
-    "этап",
-    "fixed price",
-}
+_default_whitelist = Path(__file__).resolve().parent.parent / "whitelist.txt"
+_whitelist_file = Path(os.environ.get("WHITELIST_FILE", _default_whitelist))
+try:
+    with open(_whitelist_file, encoding="utf-8") as f:
+        WHITELIST = {line.strip().lower() for line in f if line.strip()}
+except FileNotFoundError:
+    WHITELIST = set()
 
 # --- Regex patterns ---
 RE_EMAIL = re.compile(r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
@@ -139,7 +119,8 @@ def natasha_mask(text: str) -> str:
     out = text
     for s in spans_sorted:
         value = out[s.start:s.stop]
-        if value in WHITELIST:
+        normalized = s.normal.lower() if getattr(s, "normal", None) else value.lower()
+        if normalized in WHITELIST:
             continue
         if s.type == 'PER':
             out = out[:s.start] + MASKS['NAME'] + out[s.stop:]
