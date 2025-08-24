@@ -120,7 +120,20 @@ def natasha_mask(text: str) -> str:
     for s in spans_sorted:
         value = out[s.start:s.stop]
         normalized = s.normal.lower() if getattr(s, "normal", None) else value.lower()
-        if normalized in WHITELIST:
+        lemma = normalized
+        morph_vocab = globals().get("_morph_vocab")
+        try:
+            if morph_vocab:
+                lemma = morph_vocab.lemmatize(value.lower())
+            else:
+                raise Exception
+        except Exception:
+            try:
+                from pymorphy2 import MorphAnalyzer
+                lemma = MorphAnalyzer().normal_forms(value)[0]
+            except Exception:
+                lemma = normalized
+        if normalized in WHITELIST or lemma in WHITELIST:
             continue
         if s.type == 'PER':
             out = out[:s.start] + MASKS['NAME'] + out[s.stop:]
