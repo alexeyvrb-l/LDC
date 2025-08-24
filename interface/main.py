@@ -7,12 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import Optional
 from uuid import uuid4
 import os
-from app.cleaner import clean_file
+from pathlib import Path
+
+from core.cleaner import clean_file
 
 app = FastAPI(title="INP Redactor MVP", version="0.3.0")
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
-templates = Jinja2Templates(directory="templates")
+BASE_DIR = Path(__file__).resolve().parent
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 app.add_middleware(
     CORSMiddleware,

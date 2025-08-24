@@ -17,10 +17,9 @@ WORKDIR /app
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app /app/app
-COPY static /app/static
-COPY templates /app/templates
+COPY core /app/core
+COPY interface /app/interface
 RUN mkdir -p $TMP_DIR
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "interface.main:app", "--host", "0.0.0.0", "--port", "8000"]
