@@ -1,5 +1,5 @@
 
-# INP Redactor (Local v0.3)
+# LDC (Local v0.5)
 
 Изменения:
 - Natasha для ФИО/организаций/адресов.
