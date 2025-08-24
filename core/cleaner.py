@@ -84,6 +84,29 @@ RE_ADDRESS_CTX = re.compile(
     r'(?i)(\b(?:адрс|юридический адрес|фактический адрес|почтовый адрес|адрес регистрации|адрес проживания|адрес фактического проживания|адрес места нахождения|адрес местонахождения)\b[:\s,-]*)([^\n\r]*)'
 )
 
+# Общие адресные конструкции (улица/пр-т/шоссе и номера домов/квартир)
+RE_ADDRESS_GENERIC = re.compile(
+    r'(?ix)'
+    r'(?:\b\d{6},\s*)?'
+    r'(?:(?:г\.|город)\s*[^,\n]+,\s*)?'
+    r'(?:ул\.|улица|пр-?т|проспект|ш\.|шоссе|пер\.|переулок|б-р|бульвар|наб\.|набережная|пр-д|проезд|пл\.|площадь|аллея|дорога|тракт|трасса|кв-л|квартал|мкр\.|микрорайон|тупик)'
+    r'\s*[^,\n]+'
+    r'(?:,\s*(?:(?:д\.|дом)\s*)?\d+[\w/-]*)?'
+    r'(?:,\s*(?:к\.|корп\.|корпус)\s*\d+[\w/-]*)?'
+    r'(?:,\s*(?:кв\.|квартира|оф\.|офис)\s*\d+[\w/-]*)?'
+)
+
+# Организационно-правовые формы (Россия и Беларусь)
+ORG_FORMS = [
+    'Общество с ограниченной ответственностью',
+    'Индивидуальный предприниматель',
+    'ООО', 'АО', 'ПАО', 'НАО', 'ОАО', 'ЗАО', 'АНО', 'НКО',
+    'ФГУП', 'ГУП', 'МУП', 'ТСЖ', 'ЖСК', 'ФГБУ', 'ОДО', 'ЧУП', 'ИП',
+    'Фонд', 'Ассоциация', 'Союз', 'ЧОП'
+]
+_ORG_FORMS_RE = '(?:' + '|'.join(sorted(ORG_FORMS, key=len, reverse=True)) + ')'
+RE_ORG_GENERIC = re.compile(rf'(?i){_ORG_FORMS_RE}\s+[«"\']?[^"»\n]+[»"\']?')
+
 # Повторяющиеся маркеры
 RE_MASKED_MULTI = re.compile(r'\[MASKED\](?:[\s,;]*\[MASKED\])+')
 
@@ -235,6 +258,10 @@ def mask_primitives(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[in
         text = RE_RS.sub(MASKS['ACC'], text)
     if 'BIC' in mask_keys:
         text = RE_BIC.sub(MASKS['BIC'], text)
+    if 'ORG' in mask_keys:
+        text = RE_ORG_GENERIC.sub(MASKS['ORG'], text)
+    if 'ADDRESS' in mask_keys:
+        text = RE_ADDRESS_GENERIC.sub(MASKS['ADDRESS'], text)
     if 'OGRNIP' in mask_keys:
         text = RE_OGRNIP.sub(MASKS['OGRNIP'], text)
     if 'OGRN' in mask_keys:

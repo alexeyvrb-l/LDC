@@ -14,31 +14,51 @@
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
       <input type="file" name="file" id="file" required />
       <input type="hidden" name="profile" value="generic" />
+      <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ. <a href="/health">health</a></p>
       <div class="settings">
         <h2>Настройки</h2>
         {% for val, label in data_types %}
-        <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
+        <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label><br/>
         {% endfor %}
+        <p style="margin-top:1em">
+          <label><input type="checkbox" id="select_all" /> Выделить всё</label><br/>
+          <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
+        </p>
         <button type="button" id="save">Сохранить</button>
       </div>
       <button type="submit">Очистить</button>
     </form>
-    <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ. <a href="/health">health</a></p>
   </div>
   <script>
     const saveBtn = document.getElementById('save');
-    const checkboxes = Array.from(document.querySelectorAll('.settings input[type="checkbox"]'));
+    const optionCheckboxes = Array.from(document.querySelectorAll('.settings input[type="checkbox"][name="types"]'));
+    const selectAll = document.getElementById('select_all');
+    const deselectAll = document.getElementById('deselect_all');
     function load() {
       const saved = JSON.parse(localStorage.getItem('ldc_types') || 'null');
       if (saved) {
-        checkboxes.forEach(cb => cb.checked = saved.includes(cb.value));
+        optionCheckboxes.forEach(cb => cb.checked = saved.includes(cb.value));
       }
     }
     function save() {
-      const selected = checkboxes.filter(cb => cb.checked).map(cb => cb.value);
+      const selected = optionCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
       localStorage.setItem('ldc_types', JSON.stringify(selected));
       alert('Сохранено');
     }
+    selectAll.addEventListener('change', () => {
+      if (selectAll.checked) {
+        optionCheckboxes.forEach(cb => cb.checked = true);
+        deselectAll.checked = false;
+        selectAll.checked = false;
+      }
+    });
+    deselectAll.addEventListener('change', () => {
+      if (deselectAll.checked) {
+        optionCheckboxes.forEach(cb => cb.checked = false);
+        selectAll.checked = false;
+        deselectAll.checked = false;
+      }
+    });
     saveBtn.addEventListener('click', save);
     load();
   </script>
