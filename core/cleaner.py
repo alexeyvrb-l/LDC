@@ -30,6 +30,11 @@ SupportedType = Literal["docx", "txt", "eml"]
 # --- Whitelist (не маскировать) ---
 WHITELIST = {
     "Российская Федерация",
+    "Российская федерация",
+    "РФ",
+    "Республика Беларусь",
+    "Беларусь",
+    "РБ",
 }
 
 # --- Regex patterns ---
@@ -64,6 +69,14 @@ RE_PASSPORT_ISSUER = re.compile(r'(?i)(орган выдачи|уфмс|овд)\
 
 # Дата рождения (контекст)
 RE_BIRTHDATE = re.compile(r'(?i)(дата рождения|рожд[.\s:]*)\s*(\d{2}\.\d{2}\.\d{4})')
+
+# Адреса после ключевых слов
+RE_ADDRESS_CTX = re.compile(
+    r'(?i)(\b(?:адрс|юридический адрес|фактический адрес|почтовый адрес|адрес регистрации|адрес проживания|адрес фактического проживания|адрес места нахождения|адрес местонахождения)\b[:\s,-]*)([^\n\r]*)'
+)
+
+# Повторяющиеся маркеры адресов
+RE_ADDRESS_MULTI = re.compile(r'\[ADDRESS\](?:[\s,;]*\[ADDRESS\])+')
 
 MASKS = {
     'EMAIL': '[EMAIL]',
@@ -141,6 +154,10 @@ def mask_contextual(text: str) -> str:
     text = RE_PASSPORT_ISSUER.sub(_issuer_sub, text)
     # Birthdate
     text = RE_BIRTHDATE.sub(lambda m: f"{m.group(1)} {MASKS['BIRTHDATE']}", text)
+    # Addresses after keywords
+    def _addr_sub(m):
+        return f"{m.group(1)}{MASKS['ADDRESS']}" if m.group(2).strip() else m.group(0)
+    text = RE_ADDRESS_CTX.sub(_addr_sub, text)
     return text
 
 def mask_primitives(text: str) -> str:
@@ -165,6 +182,8 @@ def mask_text(text: str) -> str:
     t = mask_contextual(t)
     # Primitive patterns
     t = mask_primitives(t)
+    # Collapse consecutive address markers
+    t = RE_ADDRESS_MULTI.sub(MASKS['ADDRESS'], t)
     return t
 
 # --- DOCX helpers ---
