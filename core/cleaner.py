@@ -4,7 +4,7 @@ import os
 import io
 import zipfile
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional, Set, List, Tuple
 from email import policy
 from email.parser import BytesParser
 from email.generator import BytesGenerator
@@ -114,7 +114,25 @@ MASKS = {
     'PASSPORT_DATE': _DATE,
 }
 
-def natasha_mask(text: str) -> str:
+# Mapping of UI types to internal mask keys
+TYPE_TO_MASKS = {
+    'arbitrary_dates': {'DATE'},
+    'person_names': {'NAME'},
+    'organization_names': {'ORG'},
+    'addresses': {'ADDRESS'},
+    'emails': {'EMAIL'},
+    'phones': {'PHONE'},
+    'passport_data': {'PASSPORT', 'SNILS', 'PASSPORT_DIV', 'PASSPORT_DATE', 'PASSPORT_ISSUER'},
+    'birth_dates': {'BIRTHDATE'},
+    'organization_details': {'INN', 'OGRN', 'OGRNIP'},
+    'bank_details': {'BIC', 'ACC', 'CARD', 'UUID'},
+    'amounts': {'AMOUNT'},
+    'contracts': {'CONTRACT'},
+    'poa': {'POA'},
+}
+ALL_TYPES = set(TYPE_TO_MASKS.keys())
+
+def natasha_mask(text: str, mask_keys: Set[str]) -> str:
     if not _natasha_ok:
         return text
     doc = Doc(text)
@@ -144,85 +162,120 @@ def natasha_mask(text: str) -> str:
             lemma = normalized
         if normalized in WHITELIST or lemma in WHITELIST:
             continue
-        if s.type == 'PER':
+        if s.type == 'PER' and 'NAME' in mask_keys:
             out = out[:s.start] + MASKS['NAME'] + out[s.stop:]
-        elif s.type == 'ORG':
+        elif s.type == 'ORG' and 'ORG' in mask_keys:
             out = out[:s.start] + MASKS['ORG'] + out[s.stop:]
-        elif s.type in ('LOC', 'GPE'):
+        elif s.type in ('LOC', 'GPE') and 'ADDRESS' in mask_keys:
             # адреса и топонимы — считаем адресными данными
             out = out[:s.start] + MASKS['ADDRESS'] + out[s.stop:]
     return out
 
-def mask_contextual(text: str) -> str:
-    # UUID
-    text = RE_UUID.sub(MASKS['UUID'], text)
-    # Amounts
-    text = RE_AMOUNT_CTX.sub(lambda m: m.group('prefix') + MASKS['AMOUNT'], text)
-    # Contract
-    def _contract_sub(m):
-        return f"{m.group(1).capitalize()} {MASKS['CONTRACT']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
-    text = RE_CONTRACT.sub(_contract_sub, text)
-    # Power of attorney
-    def _poa_sub(m):
-        return f"Доверенность {MASKS['POA']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
-    text = RE_POA.sub(_poa_sub, text)
-    # Passport division code
-    text = RE_PASSPORT_DIV.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DIV']}", text)
-    # Passport issue date
-    text = RE_PASSPORT_DATE.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DATE']}", text)
-    # Passport issuer (truncate at line end/comma)
-    def _issuer_sub(m):
-        prefix = m.group(1)
-        return f"{prefix} {MASKS['PASSPORT_ISSUER']}"
-    text = RE_PASSPORT_ISSUER.sub(_issuer_sub, text)
-    # Birthdate
-    text = RE_BIRTHDATE.sub(lambda m: f"{m.group(1)} {MASKS['BIRTHDATE']}", text)
-    # Addresses after keywords
-    def _addr_sub(m):
-        return f"{m.group(1)}{MASKS['ADDRESS']}" if m.group(2).strip() else m.group(0)
-    text = RE_ADDRESS_CTX.sub(_addr_sub, text)
+def mask_contextual(text: str, mask_keys: Set[str]) -> Tuple[str, List[Tuple[int, int]]]:
+    exclude_dates: List[Tuple[int, int]] = []
+    if 'UUID' in mask_keys:
+        text = RE_UUID.sub(MASKS['UUID'], text)
+    if 'AMOUNT' in mask_keys:
+        text = RE_AMOUNT_CTX.sub(lambda m: m.group('prefix') + MASKS['AMOUNT'], text)
+    if 'CONTRACT' in mask_keys:
+        def _contract_sub(m):
+            return f"{m.group(1).capitalize()} {MASKS['CONTRACT']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
+        text = RE_CONTRACT.sub(_contract_sub, text)
+    else:
+        if 'DATE' in mask_keys:
+            for m in RE_CONTRACT.finditer(text):
+                if m.group(4):
+                    exclude_dates.append((m.start(4), m.end(4)))
+    if 'POA' in mask_keys:
+        def _poa_sub(m):
+            return f"Доверенность {MASKS['POA']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
+        text = RE_POA.sub(_poa_sub, text)
+    else:
+        if 'DATE' in mask_keys:
+            for m in RE_POA.finditer(text):
+                if m.group(4):
+                    exclude_dates.append((m.start(4), m.end(4)))
+    if 'PASSPORT_DIV' in mask_keys:
+        text = RE_PASSPORT_DIV.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DIV']}", text)
+    if 'PASSPORT_DATE' in mask_keys:
+        text = RE_PASSPORT_DATE.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DATE']}", text)
+    else:
+        if 'DATE' in mask_keys:
+            for m in RE_PASSPORT_DATE.finditer(text):
+                exclude_dates.append((m.start(2), m.end(2)))
+    if 'PASSPORT_ISSUER' in mask_keys:
+        def _issuer_sub(m):
+            prefix = m.group(1)
+            return f"{prefix} {MASKS['PASSPORT_ISSUER']}"
+        text = RE_PASSPORT_ISSUER.sub(_issuer_sub, text)
+    if 'BIRTHDATE' in mask_keys:
+        text = RE_BIRTHDATE.sub(lambda m: f"{m.group(1)} {MASKS['BIRTHDATE']}", text)
+    else:
+        if 'DATE' in mask_keys:
+            for m in RE_BIRTHDATE.finditer(text):
+                exclude_dates.append((m.start(2), m.end(2)))
+    if 'ADDRESS' in mask_keys:
+        def _addr_sub(m):
+            return f"{m.group(1)}{MASKS['ADDRESS']}" if m.group(2).strip() else m.group(0)
+        text = RE_ADDRESS_CTX.sub(_addr_sub, text)
+    return text, exclude_dates
+
+def mask_primitives(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[int, int]]) -> str:
+    if 'EMAIL' in mask_keys:
+        text = RE_EMAIL.sub(MASKS['EMAIL'], text)
+    if 'PHONE' in mask_keys:
+        text = RE_PHONE.sub(MASKS['PHONE'], text)
+    if 'PASSPORT' in mask_keys:
+        text = RE_PASSPORT.sub(MASKS['PASSPORT'], text)
+    if 'SNILS' in mask_keys:
+        text = RE_SNILS.sub(MASKS['SNILS'], text)
+    if 'CARD' in mask_keys:
+        text = RE_CARD.sub(MASKS['CARD'], text)
+    if 'ACC' in mask_keys:
+        text = RE_RS.sub(MASKS['ACC'], text)
+    if 'BIC' in mask_keys:
+        text = RE_BIC.sub(MASKS['BIC'], text)
+    if 'OGRNIP' in mask_keys:
+        text = RE_OGRNIP.sub(MASKS['OGRNIP'], text)
+    if 'OGRN' in mask_keys:
+        text = RE_OGRN.sub(MASKS['OGRN'], text)
+    if 'INN' in mask_keys:
+        text = RE_INN_10_12.sub(MASKS['INN'], text)
+    if 'DATE' in mask_keys:
+        def _date_sub(m):
+            s, e = m.start(), m.end()
+            for rs, re_ in exclude_dates:
+                if s < re_ and e > rs:
+                    return m.group(0)
+            return MASKS['DATE']
+        text = RE_DATE_NUMERIC.sub(_date_sub, text)
+        text = RE_DATE_TEXT.sub(_date_sub, text)
     return text
 
-def mask_primitives(text: str) -> str:
-    text = RE_EMAIL.sub(MASKS['EMAIL'], text)
-    text = RE_PHONE.sub(MASKS['PHONE'], text)
-    text = RE_PASSPORT.sub(MASKS['PASSPORT'], text)
-    text = RE_SNILS.sub(MASKS['SNILS'], text)
-    text = RE_CARD.sub(MASKS['CARD'], text)
-    text = RE_RS.sub(MASKS['ACC'], text)
-    text = RE_BIC.sub(MASKS['BIC'], text)
-    text = RE_OGRNIP.sub(MASKS['OGRNIP'], text)
-    text = RE_OGRN.sub(MASKS['OGRN'], text)
-    text = RE_INN_10_12.sub(MASKS['INN'], text)
-    text = RE_DATE_NUMERIC.sub(MASKS['DATE'], text)
-    text = RE_DATE_TEXT.sub(MASKS['DATE'], text)
-    return text
-
-def mask_text(text: str) -> str:
+def mask_text(text: str, enabled_types: Set[str]) -> str:
     if not text:
         return text
-    # Natasha first (PER/ORG/ADDR) to avoid capital-word over-masking
-    t = natasha_mask(text)
-    # Contextual items
-    t = mask_contextual(t)
-    # Primitive patterns
-    t = mask_primitives(t)
-    # Collapse consecutive markers
+    mask_keys: Set[str] = set()
+    for ttype in enabled_types:
+        mask_keys.update(TYPE_TO_MASKS.get(ttype, set()))
+    t = natasha_mask(text, mask_keys)
+    t, exclude = mask_contextual(t, mask_keys)
+    t = mask_primitives(t, mask_keys, exclude)
     t = RE_MASKED_MULTI.sub(MASKS['ADDRESS'], t)
     return t
 
 # --- DOCX helpers ---
 
-def _clean_docx_text(doc: Document):
+def _clean_docx_text(doc: Document, enabled: Set[str]):
     def _process(container):
         for p in container.paragraphs:
             if p.text:
-                p.text = mask_text(p.text)
+                p.text = mask_text(p.text, enabled)
         for table in container.tables:
             for row in table.rows:
                 for cell in row.cells:
                     if cell.text:
-                        cell.text = mask_text(cell.text)
+                        cell.text = mask_text(cell.text, enabled)
 
     _process(doc)
     for section in doc.sections:
@@ -252,9 +305,9 @@ def _strip_revisions_comments_docx(in_path: str, out_path: str):
                     continue
                 zout.writestr(item, data)
 
-def _clean_docx(path: str) -> str:
+def _clean_docx(path: str, enabled: Set[str]) -> str:
     doc = Document(path)
-    _clean_docx_text(doc)
+    _clean_docx_text(doc, enabled)
     p = Path(path)
     tmp = p.with_name(f"{p.stem}_tmp{p.suffix}")
     doc.save(tmp)
@@ -267,18 +320,18 @@ def _clean_docx(path: str) -> str:
     return str(out)
 
 # --- TXT ---
-def _clean_txt(path: str) -> str:
+def _clean_txt(path: str, enabled: Set[str]) -> str:
     p = Path(path)
     with p.open("r", encoding="utf-8", errors="ignore") as f:
         data = f.read()
-    data = mask_text(data)
+    data = mask_text(data, enabled)
     out = p.with_name(f"{p.stem}_cleaned{p.suffix}")
     with out.open("w", encoding="utf-8") as f:
         f.write(data)
     return str(out)
 
 # --- EML ---
-def _clean_eml(path: str) -> str:
+def _clean_eml(path: str, enabled: Set[str]) -> str:
     p = Path(path)
     with p.open("rb") as f:
         msg = BytesParser(policy=policy.default).parse(f)
@@ -290,7 +343,7 @@ def _clean_eml(path: str) -> str:
                     payload = payload.decode(part.get_content_charset() or "utf-8", errors="ignore")
                 except Exception:
                     payload = payload.decode("utf-8", errors="ignore")
-            payload = mask_text(payload)
+            payload = mask_text(payload, enabled)
             part.set_content(payload, subtype=part.get_content_subtype(), charset="utf-8")
     if msg.is_multipart():
         for part in msg.iter_parts():
@@ -302,13 +355,14 @@ def _clean_eml(path: str) -> str:
         BytesGenerator(f, policy=policy.default).flatten(msg)
     return str(out)
 
-def clean_file(src_path: str, profile: str = "generic") -> str:
+def clean_file(src_path: str, profile: str = "generic", enabled_types: Optional[Set[str]] = None) -> str:
+    enabled = enabled_types if enabled_types is not None else ALL_TYPES
     suffix = src_path.lower().split(".")[-1]
     if suffix == "docx":
-        return _clean_docx(src_path)
+        return _clean_docx(src_path, enabled)
     elif suffix == "txt":
-        return _clean_txt(src_path)
+        return _clean_txt(src_path, enabled)
     elif suffix == "eml":
-        return _clean_eml(src_path)
+        return _clean_eml(src_path, enabled)
     else:
         raise ValueError("Unsupported format")
