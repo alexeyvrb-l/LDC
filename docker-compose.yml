@@ -1,12 +1,12 @@
 
 version: "3.9"
 services:
-  redactor:
+  ldc:
     build: .
-    image: inp/redactor-local:v0.3
-    container_name: inp-redactor-local
+    image: ldc/local:v0.5
+    container_name: ldc-local
     environment:
-      - TMP_DIR=/tmp/inp-redactor
+      - TMP_DIR=/tmp/ldc
     ports:
       - "8000:8000"
     restart: unless-stopped

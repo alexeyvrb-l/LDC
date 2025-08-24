@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core.cleaner import clean_file
 
-app = FastAPI(title="INP Redactor MVP", version="0.3.0")
+app = FastAPI(title="LDC", version="0.5.0")
 
 BASE_DIR = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -25,7 +25,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-TMP_DIR = os.environ.get("TMP_DIR", "/tmp/inp-redactor")
+TMP_DIR = os.environ.get("TMP_DIR", "/tmp/ldc")
 os.makedirs(TMP_DIR, exist_ok=True)
 
 SUPPORTED = ("docx", "txt", "eml")
