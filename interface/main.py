@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request, BackgroundTasks
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -39,7 +39,7 @@ def index(request: Request):
     return templates.TemplateResponse("index.html", {"request": request, "supported": ", ".join(SUPPORTED)})
 
 @app.post("/clean")
-async def clean(profile: Optional[str] = "generic", file: UploadFile = File(...)):
+async def clean(background_tasks: BackgroundTasks, profile: Optional[str] = "generic", file: UploadFile = File(...)):
     filename = file.filename or "upload"
     suffix = filename.lower().split(".")[-1]
     if suffix not in SUPPORTED:
@@ -58,9 +58,16 @@ async def clean(profile: Optional[str] = "generic", file: UploadFile = File(...)
     try:
         cleaned_path = clean_file(src_path, profile=profile or "generic")
     except Exception as e:
+        os.remove(src_path)
         return JSONResponse(status_code=500, content={"error": f"cleaning_failed: {type(e).__name__}"})
-    finally:
-        pass
+
+    background_tasks.add_task(os.remove, src_path)
+    background_tasks.add_task(os.remove, cleaned_path)
 
     download_name = filename.rsplit(".", 1)[0] + "_cleaned." + suffix
-    return FileResponse(cleaned_path, filename=download_name, media_type="application/octet-stream")
+    return FileResponse(
+        cleaned_path,
+        filename=download_name,
+        media_type="application/octet-stream",
+        background=background_tasks,
+    )

@@ -12,6 +12,7 @@ from docx import Document
 
 # Optional: Natasha
 USE_NATASHA = True
+_pymorphy = None
 try:
     from natasha import (
         Segmenter, MorphVocab,
@@ -25,6 +26,11 @@ try:
     _ner_tagger = NewsNERTagger(_emb)
 except Exception:
     _natasha_ok = False
+    try:
+        from pymorphy2 import MorphAnalyzer
+        _pymorphy = MorphAnalyzer()
+    except Exception:
+        _pymorphy = None
 
 SupportedType = Literal["docx", "txt", "eml"]
 
@@ -130,14 +136,12 @@ def natasha_mask(text: str) -> str:
         try:
             if morph_vocab:
                 lemma = morph_vocab.lemmatize(value.lower())
+            elif _pymorphy:
+                lemma = _pymorphy.normal_forms(value)[0]
             else:
                 raise Exception
         except Exception:
-            try:
-                from pymorphy2 import MorphAnalyzer
-                lemma = MorphAnalyzer().normal_forms(value)[0]
-            except Exception:
-                lemma = normalized
+            lemma = normalized
         if normalized in WHITELIST or lemma in WHITELIST:
             continue
         if s.type == 'PER':
@@ -210,14 +214,20 @@ def mask_text(text: str) -> str:
 # --- DOCX helpers ---
 
 def _clean_docx_text(doc: Document):
-    for p in doc.paragraphs:
-        if p.text:
-            p.text = mask_text(p.text)
-    for table in doc.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                if cell.text:
-                    cell.text = mask_text(cell.text)
+    def _process(container):
+        for p in container.paragraphs:
+            if p.text:
+                p.text = mask_text(p.text)
+        for table in container.tables:
+            for row in table.rows:
+                for cell in row.cells:
+                    if cell.text:
+                        cell.text = mask_text(cell.text)
+
+    _process(doc)
+    for section in doc.sections:
+        _process(section.header)
+        _process(section.footer)
 
 def _strip_revisions_comments_docx(in_path: str, out_path: str):
     # Open docx as zip, filter XML
@@ -245,29 +255,32 @@ def _strip_revisions_comments_docx(in_path: str, out_path: str):
 def _clean_docx(path: str) -> str:
     doc = Document(path)
     _clean_docx_text(doc)
-    tmp = path.replace(".docx", "_tmp.docx")
+    p = Path(path)
+    tmp = p.with_name(f"{p.stem}_tmp{p.suffix}")
     doc.save(tmp)
-    out = path.replace(".docx", "_cleaned.docx")
-    _strip_revisions_comments_docx(tmp, out)
+    out = p.with_name(f"{p.stem}_cleaned{p.suffix}")
+    _strip_revisions_comments_docx(str(tmp), str(out))
     try:
         os.remove(tmp)
     except Exception:
         pass
-    return out
+    return str(out)
 
 # --- TXT ---
 def _clean_txt(path: str) -> str:
-    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+    p = Path(path)
+    with p.open("r", encoding="utf-8", errors="ignore") as f:
         data = f.read()
     data = mask_text(data)
-    out = path.replace(".txt", "_cleaned.txt")
-    with open(out, "w", encoding="utf-8") as f:
+    out = p.with_name(f"{p.stem}_cleaned{p.suffix}")
+    with out.open("w", encoding="utf-8") as f:
         f.write(data)
-    return out
+    return str(out)
 
 # --- EML ---
 def _clean_eml(path: str) -> str:
-    with open(path, "rb") as f:
+    p = Path(path)
+    with p.open("rb") as f:
         msg = BytesParser(policy=policy.default).parse(f)
     def process_part(part):
         if part.get_content_maintype() == "text":
@@ -284,10 +297,10 @@ def _clean_eml(path: str) -> str:
             process_part(part)
     else:
         process_part(msg)
-    out = path.replace(".eml", "_cleaned.eml")
-    with open(out, "wb") as f:
+    out = p.with_name(f"{p.stem}_cleaned{p.suffix}")
+    with out.open("wb") as f:
         BytesGenerator(f, policy=policy.default).flatten(msg)
-    return out
+    return str(out)
 
 def clean_file(src_path: str, profile: str = "generic") -> str:
     suffix = src_path.lower().split(".")[-1]
