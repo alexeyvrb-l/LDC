@@ -87,6 +87,18 @@ def _protect_whitelist(text: str) -> Tuple[str, Dict[str, str]]:
     return RE_WORD.sub(_repl, text), markers
 
 
+RE_DEF_TERM = re.compile(r'«([^»]+)»\s*[—\-–]')
+
+
+def _protect_definitions(text: str, markers: Dict[str, str]) -> Tuple[str, Dict[str, str]]:
+    def _repl(m: re.Match) -> str:
+        term = m.group(1)
+        marker = _make_wl_mark(len(markers))
+        markers[marker] = term
+        return f'«{marker}»' + m.group(0)[len(m.group(1)) + 2:]
+    return RE_DEF_TERM.sub(_repl, text), markers
+
+
 def _restore_whitelist(text: str, markers: Dict[str, str]) -> str:
     for marker, word in markers.items():
         text = text.replace(marker, word)
@@ -115,8 +127,8 @@ _MONTHS = "января|февраля|марта|апреля|мая|июня|�
 RE_DATE_TEXT = re.compile(rf'(?<!\d)"?\d{{1,2}}"?(?:\s|\u00A0)?(?:{_MONTHS})(?:\s|\u00A0)?\d{{2,4}}\b', re.I)
 
 # Договор/Доверенность «№ … от дд.мм.гггг»
-RE_CONTRACT = re.compile(r'(?i)\b(договор|контракт)\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{2}\.\d{2}\.\d{4}))?')
-RE_POA = re.compile(r'(?i)\bдоверенн(ость|ости)\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{2}\.\d{2}\.\d{4}))?')
+RE_CONTRACT = re.compile(rf'(?i)\b((?:договор|контракт)|{RE_WL_MARK.pattern})\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{{2}}\.\d{{2}}\.\d{{4}}))?')
+RE_POA = re.compile(rf'(?i)\b(доверенн(?:ость|ости)|{RE_WL_MARK.pattern})\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{{2}}\.\d{{2}}\.\d{{4}}))?')
 
 # Паспорт: код подразделения ddd-ddd (в контексте)
 RE_PASSPORT_DIV = re.compile(r'(?i)(код подразделения)\s*[:№]?\s*(\d{3}-\d{3})')
@@ -151,10 +163,16 @@ ORG_FORMS = [
     'Индивидуальный предприниматель',
     'ООО', 'АО', 'ПАО', 'НАО', 'ОАО', 'ЗАО', 'АНО', 'НКО',
     'ФГУП', 'ГУП', 'МУП', 'ТСЖ', 'ЖСК', 'ФГБУ', 'ОДО', 'ЧУП', 'ИП',
-    'Фонд', 'Ассоциация', 'Союз', 'ЧОП'
+    'Фонд', 'Ассоциация', 'Союз', 'ЧОП', 'Банк', 'Компания'
 ]
 _ORG_FORMS_RE = '(?:' + '|'.join(sorted(ORG_FORMS, key=len, reverse=True)) + ')'
 RE_ORG_GENERIC = re.compile(rf'(?i){_ORG_FORMS_RE}\s+[«"\']?[^"»\n]+[»"\']?')
+RE_ORG_IN_QUOTES = re.compile(rf'(?i)({_ORG_FORMS_RE})\s+[«"\']([^"»\n]+)[»"\']')
+RE_ADDRESS_TOKENS = re.compile(r'(?i)\b(\d{6}|г\.|город|ул\.|улица|пр-?т|проспект|ш\.|шоссе|пер\.|переулок|б-р|бульвар|наб\.|набережная|пр-д|проезд|пл\.|площадь|кв\.|квартира|д\.|дом|корп\.|корпус|стр\.|строение)')
+RE_PER_CONTEXT = re.compile(r'(?i)\b(фио|гр\.|паспорт)\b')
+RE_ORG_MARKER = re.compile(rf'(?i)\b(?:{_ORG_FORMS_RE}|банк|компания)\b')
+RE_FIO_INITIALS = re.compile(r'\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.\s?[А-ЯЁ]\.[^\S\n]?')
+RE_FIO_FULL = re.compile(r'\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\b')
 
 # Повторяющиеся маркеры
 RE_MASKED_MULTI = re.compile(r'\[MASKED\](?:[\s,;]*\[MASKED\])+')
@@ -235,23 +253,40 @@ def natasha_mask(text: str, mask_keys: Set[str]) -> str:
         if normalized in WHITELIST or lemma in WHITELIST:
             continue
         if s.type == 'PER' and 'NAME' in mask_keys:
-            out = out[:s.start] + MASKS['NAME'] + out[s.stop:]
+            tokens = list(s.tokens)
+            tags = [getattr(t, 'tag', '') for t in tokens]
+            texts = [t.text for t in tokens]
+            has_surn = any('Surn' in t for t in tags)
+            has_name = any('Name' in t for t in tags)
+            has_patr = any('Patr' in t for t in tags)
+            fio_pattern = False
+            if len(tokens) == 3:
+                if has_surn and has_name and has_patr:
+                    fio_pattern = True
+                if re.match(r'^[А-ЯЁ][а-яё]+$', texts[0]) and re.match(r'^[А-ЯЁ]\.\s?$', texts[1]) and re.match(r'^[А-ЯЁ]\.\s?$', texts[2]):
+                    fio_pattern = True
+            if re.match(r'^[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.\s?[А-ЯЁ]\.\s*$', value):
+                fio_pattern = True
+            context = out[max(0, s.start - 50): s.stop + 50]
+            if fio_pattern or (has_surn and (has_name or has_patr)) or RE_PER_CONTEXT.search(context):
+                out = out[:s.start] + MASKS['NAME'] + out[s.stop:]
         elif s.type == 'ORG' and 'ORG' in mask_keys:
-            out = out[:s.start] + MASKS['ORG'] + out[s.stop:]
+            context = out[max(0, s.start - 50): s.stop + 50]
+            if RE_ORG_MARKER.search(context):
+                out = out[:s.start] + MASKS['ORG'] + out[s.stop:]
         elif s.type in ('LOC', 'GPE') and 'ADDRESS' in mask_keys:
-            # адреса и топонимы — считаем адресными данными
-            out = out[:s.start] + MASKS['ADDRESS'] + out[s.stop:]
+            context = out[max(0, s.start - 50): s.stop + 50]
+            if RE_ADDRESS_TOKENS.search(context):
+                out = out[:s.start] + MASKS['ADDRESS'] + out[s.stop:]
     return out
 
-def mask_contextual(text: str, mask_keys: Set[str]) -> Tuple[str, List[Tuple[int, int]]]:
+def mask_legal(text: str, mask_keys: Set[str]) -> Tuple[str, List[Tuple[int, int]]]:
     exclude_dates: List[Tuple[int, int]] = []
-    if 'UUID' in mask_keys:
-        text = RE_UUID.sub(MASKS['UUID'], text)
-    if 'AMOUNT' in mask_keys:
-        text = RE_AMOUNT_CTX.sub(lambda m: m.group('prefix') + MASKS['AMOUNT'], text)
     if 'CONTRACT' in mask_keys:
         def _contract_sub(m):
-            return f"{m.group(1).capitalize()} {MASKS['CONTRACT']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
+            word = m.group(1)
+            prefix = word if RE_WL_MARK.match(word) else word.capitalize()
+            return f"{prefix} {MASKS['CONTRACT']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
         text = RE_CONTRACT.sub(_contract_sub, text)
     else:
         if 'DATE' in mask_keys:
@@ -260,13 +295,44 @@ def mask_contextual(text: str, mask_keys: Set[str]) -> Tuple[str, List[Tuple[int
                     exclude_dates.append((m.start(4), m.end(4)))
     if 'POA' in mask_keys:
         def _poa_sub(m):
-            return f"Доверенность {MASKS['POA']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
+            word = m.group(1)
+            prefix = word if RE_WL_MARK.match(word) else 'Доверенность'
+            return f"{prefix} {MASKS['POA']}" + (f" от {MASKS['DATE']}" if m.group(4) else "")
         text = RE_POA.sub(_poa_sub, text)
     else:
         if 'DATE' in mask_keys:
             for m in RE_POA.finditer(text):
                 if m.group(4):
                     exclude_dates.append((m.start(4), m.end(4)))
+    return text, exclude_dates
+
+
+def mask_address_context(text: str, mask_keys: Set[str]) -> str:
+    if 'ADDRESS' not in mask_keys:
+        return text
+
+    def _addr_sub(m):
+        tail = m.group(2)
+        prefix = ''
+        rest = tail
+        while True:
+            m_marker = RE_WL_MARK.match(rest)
+            if not m_marker:
+                break
+            prefix += m_marker.group(0)
+            rest = rest[m_marker.end():]
+            m_delim = re.match(r'[:\s,-]*', rest)
+            if m_delim:
+                prefix += m_delim.group(0)
+                rest = rest[m_delim.end():]
+        if rest.strip():
+            return f"{m.group(1)}{prefix}{MASKS['ADDRESS']}"
+        return m.group(1) + tail
+
+    return RE_ADDRESS_CTX.sub(_addr_sub, text)
+
+
+def mask_passport_context(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[int, int]]) -> Tuple[str, List[Tuple[int, int]]]:
     if 'PASSPORT_DIV' in mask_keys:
         text = RE_PASSPORT_DIV.sub(lambda m: f"{m.group(1)} {MASKS['PASSPORT_DIV']}", text)
     if 'PASSPORT_DATE' in mask_keys:
@@ -280,34 +346,33 @@ def mask_contextual(text: str, mask_keys: Set[str]) -> Tuple[str, List[Tuple[int
             prefix = m.group(1)
             return f"{prefix} {MASKS['PASSPORT_ISSUER']}"
         text = RE_PASSPORT_ISSUER.sub(_issuer_sub, text)
+    return text, exclude_dates
+
+
+def mask_dates(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[int, int]]) -> Tuple[str, List[Tuple[int, int]]]:
     if 'BIRTHDATE' in mask_keys:
         text = RE_BIRTHDATE.sub(lambda m: f"{m.group(1)} {MASKS['BIRTHDATE']}", text)
     else:
         if 'DATE' in mask_keys:
             for m in RE_BIRTHDATE.finditer(text):
                 exclude_dates.append((m.start(2), m.end(2)))
-    if 'ADDRESS' in mask_keys:
-        def _addr_sub(m):
-            tail = m.group(2)
-            prefix = ''
-            rest = tail
-            while True:
-                m_marker = RE_WL_MARK.match(rest)
-                if not m_marker:
-                    break
-                prefix += m_marker.group(0)
-                rest = rest[m_marker.end():]
-                m_delim = re.match(r'[:\s,-]*', rest)
-                if m_delim:
-                    prefix += m_delim.group(0)
-                    rest = rest[m_delim.end():]
-            if rest.strip():
-                return f"{m.group(1)}{prefix}{MASKS['ADDRESS']}"
-            return m.group(1) + tail
-        text = RE_ADDRESS_CTX.sub(_addr_sub, text)
+    if 'DATE' in mask_keys:
+        def _date_sub(m):
+            s, e = m.start(), m.end()
+            for rs, re_ in exclude_dates:
+                if s < re_ and e > rs:
+                    return m.group(0)
+            return MASKS['DATE']
+        text = RE_DATE_NUMERIC.sub(_date_sub, text)
+        text = RE_DATE_TEXT.sub(_date_sub, text)
     return text, exclude_dates
 
-def mask_primitives(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[int, int]]) -> str:
+
+def mask_identifiers(text: str, mask_keys: Set[str]) -> str:
+    if 'UUID' in mask_keys:
+        text = RE_UUID.sub(MASKS['UUID'], text)
+    if 'AMOUNT' in mask_keys:
+        text = RE_AMOUNT_CTX.sub(lambda m: m.group('prefix') + MASKS['AMOUNT'], text)
     if 'EMAIL' in mask_keys:
         text = RE_EMAIL.sub(MASKS['EMAIL'], text)
     if 'PHONE' in mask_keys:
@@ -323,7 +388,7 @@ def mask_primitives(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[in
     if 'BIC' in mask_keys:
         text = RE_BIC.sub(MASKS['BIC'], text)
     if 'ORG' in mask_keys:
-        text = RE_ORG_GENERIC.sub(MASKS['ORG'], text)
+        text = RE_ORG_IN_QUOTES.sub(lambda m: f"{m.group(1)} «{MASKS['ORG']}»", text)
     if 'ADDRESS' in mask_keys:
         text = RE_ADDRESS_GENERIC.sub(MASKS['ADDRESS'], text)
     if 'OGRNIP' in mask_keys:
@@ -332,15 +397,14 @@ def mask_primitives(text: str, mask_keys: Set[str], exclude_dates: List[Tuple[in
         text = RE_OGRN.sub(MASKS['OGRN'], text)
     if 'INN' in mask_keys:
         text = RE_INN_10_12.sub(MASKS['INN'], text)
-    if 'DATE' in mask_keys:
-        def _date_sub(m):
-            s, e = m.start(), m.end()
-            for rs, re_ in exclude_dates:
-                if s < re_ and e > rs:
-                    return m.group(0)
-            return MASKS['DATE']
-        text = RE_DATE_NUMERIC.sub(_date_sub, text)
-        text = RE_DATE_TEXT.sub(_date_sub, text)
+    return text
+
+
+def mask_fio_regex(text: str, mask_keys: Set[str]) -> str:
+    if 'NAME' not in mask_keys:
+        return text
+    text = RE_FIO_INITIALS.sub(MASKS['NAME'], text)
+    text = RE_FIO_FULL.sub(MASKS['NAME'], text)
     return text
 
 def mask_text(text: str, enabled_types: Set[str]) -> str:
@@ -350,9 +414,14 @@ def mask_text(text: str, enabled_types: Set[str]) -> str:
     for ttype in enabled_types:
         mask_keys.update(TYPE_TO_MASKS.get(ttype, set()))
     t, markers = _protect_whitelist(text)
+    t, markers = _protect_definitions(t, markers)
+    t, exclude = mask_legal(t, mask_keys)
+    t = mask_address_context(t, mask_keys)
+    t, exclude = mask_passport_context(t, mask_keys, exclude)
+    t, exclude = mask_dates(t, mask_keys, exclude)
+    t = mask_identifiers(t, mask_keys)
+    t = mask_fio_regex(t, mask_keys)
     t = natasha_mask(t, mask_keys)
-    t, exclude = mask_contextual(t, mask_keys)
-    t = mask_primitives(t, mask_keys, exclude)
     t = RE_MASKED_MULTI.sub(MASKS['ADDRESS'], t)
     t = _restore_whitelist(t, markers)
     return t
