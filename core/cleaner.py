@@ -93,14 +93,17 @@ RE_DEF_TERM = re.compile(r'«([^»]+)»\s*[—\-–]')
 def _protect_definitions(text: str, markers: Dict[str, str]) -> Tuple[str, Dict[str, str]]:
     def _repl(m: re.Match) -> str:
         term = m.group(1)
+        clean_term = _restore_whitelist(term, markers)
         marker = _make_wl_mark(len(markers))
         markers[marker] = term
         return f'«{marker}»' + m.group(0)[len(m.group(1)) + 2:]
+        markers[marker] = clean_term
+        return f'«{marker}»' + m.group(0)[len(term) + 2:]
     return RE_DEF_TERM.sub(_repl, text), markers
 
 
 def _restore_whitelist(text: str, markers: Dict[str, str]) -> str:
-    for marker, word in markers.items():
+    for marker, word in reversed(list(markers.items())):
         text = text.replace(marker, word)
     return text
 

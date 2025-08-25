@@ -22,3 +22,15 @@ def test_org_in_quotes():
     result = cleaner.mask_text(text, cleaner.ALL_TYPES)
     assert result.startswith('ООО «[MASKED]»')
     assert 'Подрядчик' in result
+
+
+
+def test_definition_terms_restore():
+    text = (
+        '«Заявка» – приложение к Договору\n'
+        '«Контактный email» – адрес для связи'
+    )
+    result = cleaner.mask_text(text, cleaner.ALL_TYPES)
+    assert result == text
+    assert '__WL' not in result
+
