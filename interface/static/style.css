@@ -12,3 +12,14 @@ button { padding: 8px 16px; }
 .settings label { display: block; }
 .settings p { grid-column: 1 / -1; }
 .settings button { width: fit-content; grid-column: 1 / -1; }
+#drop_zone {
+  flex: 1;
+  border: 2px dashed #ccc;
+  padding: 20px;
+  cursor: pointer;
+}
+
+#drop_zone.dragover {
+  border-color: #333;
+  background: #f5f5f5;
+}
