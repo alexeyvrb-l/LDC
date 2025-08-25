@@ -13,7 +13,9 @@
     <p class="subtitle">by INP legal team, v 0.6</p>
     <p>Загрузите файл (DOCX / TXT / EML) — получите очищенный файл обратно.</p>
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
-      <input type="file" name="file" id="file" required />
+      <div id="drop_zone">
+        <input type="file" name="file" id="file" required />
+      </div>
       <input type="hidden" name="profile" value="generic" />
       <button type="submit">Очистить</button>
       <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ. <a href="/health">health</a></p>
@@ -62,6 +64,28 @@
     });
     saveBtn.addEventListener('click', save);
     load();
+  </script>
+  <script>
+    const dropZone = document.getElementById('drop_zone');
+    const fileInput = document.getElementById('file');
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+      });
+    });
+
+    dropZone.addEventListener('drop', e => {
+      fileInput.files = e.dataTransfer.files;
+    });
   </script>
 </body>
 </html>
