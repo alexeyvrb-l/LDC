@@ -95,6 +95,8 @@ def _protect_definitions(text: str, markers: Dict[str, str]) -> Tuple[str, Dict[
         term = m.group(1)
         clean_term = _restore_whitelist(term, markers)
         marker = _make_wl_mark(len(markers))
+        markers[marker] = term
+        return f'«{marker}»' + m.group(0)[len(m.group(1)) + 2:]
         markers[marker] = clean_term
         return f'«{marker}»' + m.group(0)[len(term) + 2:]
     return RE_DEF_TERM.sub(_repl, text), markers

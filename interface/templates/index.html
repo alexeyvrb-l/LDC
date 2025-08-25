@@ -15,6 +15,7 @@
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
       <input type="file" name="file" id="file" required />
       <input type="hidden" name="profile" value="generic" />
+      <button type="submit">Очистить</button>
       <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ. <a href="/health">health</a></p>
       <div class="settings">
         <h2>Настройки</h2>
@@ -27,7 +28,6 @@
         </p>
         <button type="button" id="save">Сохранить</button>
       </div>
-      <button type="submit">Очистить</button>
     </form>
   </div>
   <script>

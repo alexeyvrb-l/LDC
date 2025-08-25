@@ -24,6 +24,7 @@ def test_org_in_quotes():
     assert 'Подрядчик' in result
 
 
+
 def test_definition_terms_restore():
     text = (
         '«Заявка» – приложение к Договору\n'
@@ -32,3 +33,4 @@ def test_definition_terms_restore():
     result = cleaner.mask_text(text, cleaner.ALL_TYPES)
     assert result == text
     assert '__WL' not in result
+
