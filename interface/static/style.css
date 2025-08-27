@@ -2,16 +2,23 @@
 body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
 .wrap { max-width: 640px; margin: 40px 20px; padding: 16px; }
 h1 { margin-top: 0; }
+.title-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.version { font-size: 0.9em; color: #555; margin-left: 8px; }
 form { margin: 16px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 input[type=file] { flex: 1; }
 button { padding: 8px 16px; }
 .hint { color: #666; flex-basis: 100%; }
-.subtitle { margin: 0 0 16px; font-size: 0.9em; color: #555; }
-.settings { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 12px; font-size: 0.9em; flex-basis: 100%; }
-.settings h2 { margin: 4px 0; grid-column: 1 / -1; }
-.settings label { display: block; }
-.settings p { grid-column: 1 / -1; }
-.settings button { width: fit-content; grid-column: 1 / -1; }
+.settings { margin-top: 24px; flex-basis: 100%; }
+.settings > summary { cursor: pointer; }
+.settings .content { display: none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 12px; font-size: 0.9em; }
+.settings[open] .content { display: grid; }
+.settings .content label { display: block; }
+.settings .content p { grid-column: 1 / -1; }
+.settings .content button { width: fit-content; grid-column: 1 / -1; }
+#description > summary { cursor: pointer; }
+#description .content { display: none; }
+#description[open] .content { display: block; margin-top: 8px; }
+footer { margin-top: 40px; text-align: center; font-size: 0.8em; color: #555; }
 #drop_zone {
   flex: 1;
   border: 2px dashed #ccc;
