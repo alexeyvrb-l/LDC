@@ -122,10 +122,10 @@ RE_CARD = re.compile(r'\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b')
 RE_UUID = re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)
 
 # Контекстные суммы
-RE_AMOUNT_CTX = re.compile(r'(?i)(?P<prefix>\b(стоимость|цена|ставка|оклад|зарплат[аы]?|вознаграждение|fee|amount|budget)\b[^0-9]{0,20})(?P<num>\d{1,3}(?:[ \u00A0]?\d{3})*(?:[.,]\d{1,2})?)')
+RE_AMOUNT_CTX = re.compile(r'(?i)(?P<prefix>\b(стоимость|цена|ставка|оклад|зарплат[аы]?|вознаграждение|плат[её]ж|сумма|fee|amount|budget)\b[^0-9]{0,20})(?P<num>\d{1,3}(?:[ \u00A0]?\d{3})*(?:[.,]\d{1,2})?)')
 
 # Даты в числовых форматах (dd/mm/yy, mm.dd.yyyy и т.п.)
-RE_DATE_NUMERIC = re.compile(r'\b(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})|\d{4}[./-]\d{1,2}[./-]\d{1,2})\b')
+RE_DATE_NUMERIC = re.compile(r'\b(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?:[T\s]\d{2}:\d{2}:\d{2})?\b')
 # Даты с названиями месяцев ("дд" месяц гг)
 _MONTHS = "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря"
 RE_DATE_TEXT = re.compile(rf'(?<!\d)"?\d{{1,2}}"?(?:\s|\u00A0)?(?:{_MONTHS})(?:\s|\u00A0)?\d{{2,4}}\b', re.I)
@@ -146,7 +146,7 @@ RE_BIRTHDATE = re.compile(r'(?i)(дата рождения|рожд[.\s:]*)\s*(\
 
 # Адреса после ключевых слов
 RE_ADDRESS_CTX = re.compile(
-    r'(?i)(\b(?:адрс|юридический адрес|фактический адрес|почтовый адрес|адрес регистрации|адрес проживания|адрес фактического проживания|адрес места нахождения|адрес местонахождения)\b[:\s,-]*)([^\n\r]*)'
+    r'(?i)(\b(?:адрес|юридический адрес|фактический адрес|почтовый адрес|адрес регистрации|адрес проживания|адрес фактического проживания|адрес места нахождения|адрес местонахождения)\b\s*[:\-–]\s*)([^\n\r]*)'
 )
 
 # Общие адресные конструкции (улица/пр-т/шоссе и номера домов/квартир)
@@ -158,8 +158,11 @@ RE_ADDRESS_GENERIC = re.compile(
     r'\s*[^,\n]+'
     r'(?:,\s*(?:(?:д\.|дом)\s*)?\d+[\w/-]*)?'
     r'(?:,\s*(?:к\.|корп\.|корпус)\s*\d+[\w/-]*)?'
-    r'(?:,\s*(?:кв\.|квартира|оф\.|офис)\s*\d+[\w/-]*)?'
+    r'(?:,\s*(?:стр\.|строение)\s*\d+[\w/-]*)?'
+    r'(?:,\s*(?:кв\.|квартира|оф\.|офис|помещ\.|помещение)\s*\d+[\w/-]*)?'
 )
+
+RE_POSTAL_INDEX = re.compile(r'(?i)(почтовый\s+индекс|индекс\w*)(\s*[:№-]?\s*)(\d{6})')
 
 # Организационно-правовые формы (Россия и Беларусь)
 ORG_FORMS = [
@@ -196,6 +199,7 @@ RE_PER_CONTEXT = re.compile(r'(?i)\b(фио|гр\.|паспорт)\b')
 RE_ORG_MARKER = re.compile(rf'(?i)\b(?:{_ORG_FORMS_RE}|банк|компания)\b')
 RE_FIO_INITIALS = re.compile(r'\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.\s?[А-ЯЁ]\.[^\S\n]?')
 RE_FIO_FULL = re.compile(r'\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\b')
+RE_FIO_SURNAME_NAME = re.compile(r'\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\b')
 
 # Повторяющиеся маркеры
 RE_MASKED_MULTI = re.compile(r'\[MASKED\](?:[\s,;]*\[MASKED\])+')
@@ -349,7 +353,11 @@ def mask_address_context(text: str, mask_keys: Set[str]) -> str:
                 prefix += m_delim.group(0)
                 rest = rest[m_delim.end():]
         if rest.strip():
-            return f"{m.group(1)}{prefix}{MASKS['ADDRESS']}"
+            ending = ''
+            stripped = rest.rstrip()
+            if stripped and stripped[-1] in '.!?':
+                ending = stripped[-1]
+            return f"{m.group(1)}{prefix}{MASKS['ADDRESS']}{ending}"
         return m.group(1) + tail
 
     return RE_ADDRESS_CTX.sub(_addr_sub, text)
@@ -423,6 +431,7 @@ def mask_identifiers(text: str, mask_keys: Set[str]) -> str:
         text = RE_ORG_GENERIC.sub(_org_generic_sub, text)
     if 'ADDRESS' in mask_keys:
         text = RE_ADDRESS_GENERIC.sub(MASKS['ADDRESS'], text)
+        text = RE_POSTAL_INDEX.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASKS['ADDRESS']}", text)
     if 'OGRNIP' in mask_keys:
         text = RE_OGRNIP.sub(MASKS['OGRNIP'], text)
     if 'OGRN' in mask_keys:
@@ -437,6 +446,7 @@ def mask_fio_regex(text: str, mask_keys: Set[str]) -> str:
         return text
     text = RE_FIO_INITIALS.sub(MASKS['NAME'], text)
     text = RE_FIO_FULL.sub(MASKS['NAME'], text)
+    text = RE_FIO_SURNAME_NAME.sub(MASKS['NAME'], text)
     return text
 
 def mask_text(text: str, enabled_types: Set[str]) -> str:
