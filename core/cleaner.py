@@ -109,6 +109,7 @@ def _restore_whitelist(text: str, markers: Dict[str, str]) -> str:
 
 # --- Regex patterns ---
 RE_EMAIL = re.compile(r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
+RE_DOMAIN_ONLY = re.compile(r'(?i)(?<!\S)@[\w.-]+\.[A-Z]{2,}(?!\S)')
 RE_PHONE = re.compile(r'(?:(?:(?:\+7|8)\s?)?\(?\d{3}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2})')
 RE_PASSPORT = re.compile(r'\b\d{4}\s?\d{6}\b')
 RE_SNILS = re.compile(r'\b\d{3}-\d{3}-\d{3}\s?\d{2}\b')
@@ -378,6 +379,7 @@ def mask_identifiers(text: str, mask_keys: Set[str]) -> str:
         text = RE_AMOUNT_CTX.sub(lambda m: m.group('prefix') + MASKS['AMOUNT'], text)
     if 'EMAIL' in mask_keys:
         text = RE_EMAIL.sub(MASKS['EMAIL'], text)
+        text = RE_DOMAIN_ONLY.sub(MASKS['EMAIL'], text)
     if 'PHONE' in mask_keys:
         text = RE_PHONE.sub(MASKS['PHONE'], text)
     if 'PASSPORT' in mask_keys:
