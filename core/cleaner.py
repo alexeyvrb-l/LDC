@@ -163,15 +163,34 @@ RE_ADDRESS_GENERIC = re.compile(
 
 # Организационно-правовые формы (Россия и Беларусь)
 ORG_FORMS = [
+    'Публичное акционерное общество',
+    'Открытое акционерное общество',
+    'Закрытое акционерное общество',
+    'Акционерное общество',
     'Общество с ограниченной ответственностью',
+    'Автономная некоммерческая организация',
+    'Некоммерческая организация',
+    'Федеральное государственное бюджетное учреждение',
+    'Федеральное государственное унитарное предприятие',
+    'Государственное унитарное предприятие',
+    'Муниципальное унитарное предприятие',
+    'Товарищество собственников жилья',
+    'Жилищно-строительный кооператив',
+    'Общество с дополнительной ответственностью',
+    'Частное унитарное предприятие',
     'Индивидуальный предприниматель',
     'ООО', 'АО', 'ПАО', 'НАО', 'ОАО', 'ЗАО', 'АНО', 'НКО',
     'ФГУП', 'ГУП', 'МУП', 'ТСЖ', 'ЖСК', 'ФГБУ', 'ОДО', 'ЧУП', 'ИП',
     'Фонд', 'Ассоциация', 'Союз', 'ЧОП', 'Банк', 'Компания'
 ]
 _ORG_FORMS_RE = '(?:' + '|'.join(sorted(ORG_FORMS, key=len, reverse=True)) + ')'
-RE_ORG_GENERIC = re.compile(rf'(?i){_ORG_FORMS_RE}\s+[«"\']?[^"»\n]+[»"\']?')
-RE_ORG_IN_QUOTES = re.compile(rf'(?i)({_ORG_FORMS_RE})\s+[«"\']([^"»\n]+)[»"\']')
+RE_ORG_GENERIC = re.compile(
+    rf'(?i)({_ORG_FORMS_RE})\s+([«"\']?)([^"»\n]+)([»"\']?)'
+)
+RE_ORG_IN_QUOTES = re.compile(
+    rf'(?i)({_ORG_FORMS_RE})\s+(«[^»]*(?:«[^»]*»[^»]*)*»)',
+    re.UNICODE,
+)
 RE_ADDRESS_TOKENS = re.compile(r'(?i)\b(\d{6}|г\.|город|ул\.|улица|пр-?т|проспект|ш\.|шоссе|пер\.|переулок|б-р|бульвар|наб\.|набережная|пр-д|проезд|пл\.|площадь|кв\.|квартира|д\.|дом|корп\.|корпус|стр\.|строение)')
 RE_PER_CONTEXT = re.compile(r'(?i)\b(фио|гр\.|паспорт)\b')
 RE_ORG_MARKER = re.compile(rf'(?i)\b(?:{_ORG_FORMS_RE}|банк|компания)\b')
@@ -394,6 +413,14 @@ def mask_identifiers(text: str, mask_keys: Set[str]) -> str:
         text = RE_BIC.sub(MASKS['BIC'], text)
     if 'ORG' in mask_keys:
         text = RE_ORG_IN_QUOTES.sub(lambda m: f"{m.group(1)} «{MASKS['ORG']}»", text)
+        def _org_generic_sub(m: re.Match) -> str:
+            if MASKS['ORG'] in m.group(0):
+                return m.group(0)
+            quote = m.group(2) or m.group(4)
+            if quote:
+                return f"{m.group(1)} «{MASKS['ORG']}»"
+            return f"{m.group(1)} {MASKS['ORG']}"
+        text = RE_ORG_GENERIC.sub(_org_generic_sub, text)
     if 'ADDRESS' in mask_keys:
         text = RE_ADDRESS_GENERIC.sub(MASKS['ADDRESS'], text)
     if 'OGRNIP' in mask_keys:
