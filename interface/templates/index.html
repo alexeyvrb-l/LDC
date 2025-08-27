@@ -9,8 +9,37 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>LexClean</h1>
-    <p class="subtitle">by INP legal team, v 0.6</p>
+    <div class="title-row">
+      <h1>LexClean <span class="version">v 0.7</span></h1>
+      <details id="description">
+        <summary>Описание</summary>
+        <div class="content">
+          <p>LexClean v 0.7</p>
+          <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ‑системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
+          <h3>Скрываемые данные</h3>
+          <ul>
+            <li>Даты</li>
+            <li>ФИО</li>
+            <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
+            <li>Наименования организаций</li>
+            <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
+            <li>Адреса (проживания, регистрация, юридический итп)</li>
+            <li>Email</li>
+            <li>Номера телефонов</li>
+            <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
+          </ul>
+          <h3>Ограничения</h3>
+          <ul>
+            <li>Поддерживаемые форматы: DOCX, PDF, TXT</li>
+            <li>Максимальный размер файла: до 20 МБ</li>
+            <li>Не корректирует формат документа (страницы могут смещаться)</li>
+            <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
+          </ul>
+          <h3>Дисклеймер</h3>
+          <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
+        </div>
+      </details>
+    </div>
     <p>Загрузите файл (DOCX / TXT / EML) — получите очищенный файл обратно.</p>
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
       <div id="drop_zone">
@@ -18,20 +47,23 @@
       </div>
       <input type="hidden" name="profile" value="generic" />
       <button type="submit">Очистить</button>
-      <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ. <a href="/health">health</a></p>
-      <div class="settings">
-        <h2>Настройки</h2>
-        {% for val, label in data_types %}
-        <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
-        {% endfor %}
-        <p style="margin-top:1em">
-          <label><input type="checkbox" id="select_all" /> Выделить всё</label>
-          <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
-        </p>
-        <button type="button" id="save">Сохранить</button>
-      </div>
+      <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ.</p>
+      <details class="settings">
+        <summary>Настройки</summary>
+        <div class="content">
+          {% for val, label in data_types %}
+          <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
+          {% endfor %}
+          <p style="margin-top:1em">
+            <label><input type="checkbox" id="select_all" /> Выделить всё</label>
+            <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
+          </p>
+          <button type="button" id="save">Сохранить</button>
+        </div>
+      </details>
     </form>
   </div>
+  <footer>by INP legal team</footer>
   <script>
     const saveBtn = document.getElementById('save');
     const optionCheckboxes = Array.from(document.querySelectorAll('.settings input[type="checkbox"][name="types"]'));

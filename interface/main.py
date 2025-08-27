@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core.cleaner import clean_file
 
-app = FastAPI(title="LDC", version="0.5.0")
+app = FastAPI(title="LDC", version="0.7")
 
 BASE_DIR = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -46,9 +46,6 @@ DATA_TYPES = [
     ("poa", "Номера и даты доверенностей"),
 ]
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
