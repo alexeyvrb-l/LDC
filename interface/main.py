@@ -52,7 +52,13 @@ def index(request: Request):
     return templates.TemplateResponse("index.html", {"request": request, "supported": ", ".join(SUPPORTED), "data_types": DATA_TYPES})
 
 @app.post("/clean")
-async def clean(background_tasks: BackgroundTasks, profile: Optional[str] = "generic", types: List[str] = Form(None), file: UploadFile = File(...)):
+async def clean(
+    background_tasks: BackgroundTasks,
+    profile: Optional[str] = "generic",
+    types: List[str] = Form(None),
+    remove_images: bool = Form(False),
+    file: UploadFile = File(...),
+):
     filename = file.filename or "upload"
     suffix = filename.lower().split(".")[-1]
     if suffix not in SUPPORTED:
@@ -70,7 +76,12 @@ async def clean(background_tasks: BackgroundTasks, profile: Optional[str] = "gen
 
     enabled = set(types or [])
     try:
-        cleaned_path = clean_file(src_path, profile=profile or "generic", enabled_types=enabled)
+        cleaned_path = clean_file(
+            src_path,
+            profile=profile or "generic",
+            enabled_types=enabled,
+            remove_images=remove_images,
+        )
     except Exception as e:
         os.remove(src_path)
         return JSONResponse(status_code=500, content={"error": f"cleaning_failed: {type(e).__name__}"})

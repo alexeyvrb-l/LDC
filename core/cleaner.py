@@ -514,12 +514,50 @@ def _strip_revisions_comments_docx(in_path: str, out_path: str):
                     continue
                 zout.writestr(item, data)
 
-def _clean_docx(path: str, enabled: Set[str]) -> str:
+def _remove_images_docx(doc: Document):
+    parts = [doc]
+    for section in doc.sections:
+        parts.extend([section.header, section.footer])
+    for part in parts:
+        if hasattr(part, 'inline_shapes'):
+            for shape in list(part.inline_shapes):
+                shape._inline.getparent().remove(shape._inline)
+        for paragraph in part.paragraphs:
+            for run in list(paragraph.runs):
+                if run._element.xpath('.//w:drawing'):
+                    run._element.getparent().remove(run._element)
+
+
+def _strip_images_from_docx_zip(path: Path):
+    tmp_zip = path.with_name(path.stem + "_noimg" + path.suffix)
+    with zipfile.ZipFile(path, 'r') as zin:
+        with zipfile.ZipFile(tmp_zip, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename.startswith('word/media/'):
+                    continue
+                data = zin.read(item.filename)
+                if item.filename == '[Content_Types].xml':
+                    text = data.decode('utf-8', errors='ignore')
+                    text = re.sub(r'<Override PartName="/word/media/[^>]+"[^>]*/>', '', text)
+                    data = text.encode('utf-8')
+                elif item.filename.startswith('word/_rels/') and item.filename.endswith('.rels'):
+                    text = data.decode('utf-8', errors='ignore')
+                    text = re.sub(r'<Relationship[^>]+Target="media/[^>]+"[^>]*/>', '', text)
+                    data = text.encode('utf-8')
+                zout.writestr(item, data)
+    os.replace(tmp_zip, path)
+
+
+def _clean_docx(path: str, enabled: Set[str], remove_images: bool = False) -> str:
     doc = Document(path)
+    if remove_images:
+        _remove_images_docx(doc)
     _clean_docx_text(doc, enabled)
     p = Path(path)
     tmp = p.with_name(f"{p.stem}_tmp{p.suffix}")
     doc.save(tmp)
+    if remove_images:
+        _strip_images_from_docx_zip(tmp)
     out = p.with_name(f"{p.stem}_cleaned{p.suffix}")
     _strip_revisions_comments_docx(str(tmp), str(out))
     try:
@@ -540,10 +578,11 @@ def _clean_txt(path: str, enabled: Set[str]) -> str:
     return str(out)
 
 # --- EML ---
-def _clean_eml(path: str, enabled: Set[str]) -> str:
+def _clean_eml(path: str, enabled: Set[str], remove_images: bool = False) -> str:
     p = Path(path)
     with p.open("rb") as f:
         msg = BytesParser(policy=policy.default).parse(f)
+
     def process_part(part):
         if part.get_content_maintype() == "text":
             payload = part.get_content()
@@ -554,24 +593,39 @@ def _clean_eml(path: str, enabled: Set[str]) -> str:
                     payload = payload.decode("utf-8", errors="ignore")
             payload = mask_text(payload, enabled)
             part.set_content(payload, subtype=part.get_content_subtype(), charset="utf-8")
+
     if msg.is_multipart():
+        new_parts = []
         for part in msg.iter_parts():
+            if remove_images and part.get_content_maintype() == "image":
+                continue
             process_part(part)
+            new_parts.append(part)
+        msg.set_payload(new_parts)
     else:
-        process_part(msg)
+        if remove_images and msg.get_content_maintype() == "image":
+            msg.set_content("", subtype="plain")
+        else:
+            process_part(msg)
+
     out = p.with_name(f"{p.stem}_cleaned{p.suffix}")
     with out.open("wb") as f:
         BytesGenerator(f, policy=policy.default).flatten(msg)
     return str(out)
 
-def clean_file(src_path: str, profile: str = "generic", enabled_types: Optional[Set[str]] = None) -> str:
+def clean_file(
+    src_path: str,
+    profile: str = "generic",
+    enabled_types: Optional[Set[str]] = None,
+    remove_images: bool = False,
+) -> str:
     enabled = enabled_types if enabled_types is not None else ALL_TYPES
     suffix = src_path.lower().split(".")[-1]
     if suffix == "docx":
-        return _clean_docx(src_path, enabled)
+        return _clean_docx(src_path, enabled, remove_images)
     elif suffix == "txt":
         return _clean_txt(src_path, enabled)
     elif suffix == "eml":
-        return _clean_eml(src_path, enabled)
+        return _clean_eml(src_path, enabled, remove_images)
     else:
         raise ValueError("Unsupported format")

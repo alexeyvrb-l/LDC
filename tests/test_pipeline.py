@@ -1,5 +1,8 @@
 import sys
 from pathlib import Path
+import base64
+import zipfile
+from email.message import EmailMessage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import cleaner
@@ -75,4 +78,39 @@ def test_url_masking():
     text = 'Посетите www.inpglooo.com для информации'
     result = cleaner.mask_text(text, cleaner.ALL_TYPES)
     assert result == 'Посетите [MASKED] для информации'
+
+
+def test_docx_remove_images(tmp_path):
+    from docx import Document
+
+    img_data = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/P6/h7AAAAABJRU5ErkJggg=='
+    )
+    img_path = tmp_path / 'pic.png'
+    img_path.write_bytes(img_data)
+    doc = Document()
+    doc.add_paragraph('text')
+    doc.add_picture(str(img_path))
+    src = tmp_path / 'src.docx'
+    doc.save(src)
+    out = cleaner.clean_file(str(src), remove_images=True)
+    with zipfile.ZipFile(out) as z:
+        assert not any(name.startswith('word/media/') for name in z.namelist())
+    doc2 = Document(out)
+    assert len(doc2.inline_shapes) == 0
+
+
+def test_eml_remove_images(tmp_path):
+    img_data = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/P6/h7AAAAABJRU5ErkJggg=='
+    )
+    msg = EmailMessage()
+    msg.set_content('hello')
+    msg.add_attachment(img_data, maintype='image', subtype='png', filename='pic.png')
+    eml = tmp_path / 'mail.eml'
+    with eml.open('wb') as f:
+        f.write(msg.as_bytes())
+    out = cleaner.clean_file(str(eml), remove_images=True)
+    data = Path(out).read_text(encoding='utf-8', errors='ignore')
+    assert 'image/png' not in data
 

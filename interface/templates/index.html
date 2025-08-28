@@ -54,6 +54,7 @@
           {% for val, label in data_types %}
           <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
           {% endfor %}
+          <label style="margin-top:1em"><input type="checkbox" name="remove_images" /> Удалять изображения</label>
           <p style="margin-top:1em">
             <label><input type="checkbox" id="select_all" /> Выделить всё</label>
             <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
@@ -67,6 +68,7 @@
   <script>
     const saveBtn = document.getElementById('save');
     const optionCheckboxes = Array.from(document.querySelectorAll('.settings input[type="checkbox"][name="types"]'));
+    const removeImages = document.querySelector('input[name="remove_images"]');
     const selectAll = document.getElementById('select_all');
     const deselectAll = document.getElementById('deselect_all');
     function load() {
@@ -74,10 +76,12 @@
       if (saved) {
         optionCheckboxes.forEach(cb => cb.checked = saved.includes(cb.value));
       }
+      removeImages.checked = JSON.parse(localStorage.getItem('ldc_remove_images') || 'false');
     }
     function save() {
       const selected = optionCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
       localStorage.setItem('ldc_types', JSON.stringify(selected));
+      localStorage.setItem('ldc_remove_images', removeImages.checked);
       alert('Сохранено');
     }
     selectAll.addEventListener('change', () => {
