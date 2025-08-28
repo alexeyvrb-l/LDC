@@ -3,8 +3,6 @@
   --color-text: #222222;
   --color-accent: #0066cc;
   --color-accent-hover: #005bb5;
-  --color-save: #ff6600;
-  --color-save-hover: #e65c00;
 }
 
 body {
@@ -27,8 +25,6 @@ input[type=file] { flex: 1; }
 button { padding: 8px 16px; cursor: pointer; }
 .btn-primary { background: var(--color-accent); color: #fff; border: none; border-radius: 4px; transition: background 0.2s; }
 .btn-primary:hover { background: var(--color-accent-hover); }
-.btn-save { background: var(--color-save); color: #fff; border: none; border-radius: 4px; transition: background 0.2s; }
-.btn-save:hover { background: var(--color-save-hover); }
 .hint { color: var(--color-text); opacity: 0.6; flex-basis: 100%; }
 
 .settings { margin-top: 24px; flex-basis: 100%; }
