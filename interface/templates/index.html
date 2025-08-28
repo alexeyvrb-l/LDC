@@ -51,14 +51,44 @@
       <details class="settings">
         <summary>Настройки</summary>
         <div class="content">
-          {% for val, label in data_types %}
-          <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
-          {% endfor %}
-          <label style="margin-top:1em"><input type="checkbox" name="remove_images" /> Удалять изображения</label>
-          <p style="margin-top:1em">
+          <p class="select-actions">
             <label><input type="checkbox" id="select_all" /> Выделить всё</label>
             <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
           </p>
+          <div class="categories">
+            <div class="category">
+              <h4>Персональные данные</h4>
+              <label><input type="checkbox" name="types" value="person_names" checked /> Имена физических лиц</label>
+              <label><input type="checkbox" name="types" value="birth_dates" checked /> Даты рождения</label>
+              <label><input type="checkbox" name="types" value="passport_data" checked /> Паспортные данные</label>
+            </div>
+            <div class="category">
+              <h4>Контактная информация</h4>
+              <label><input type="checkbox" name="types" value="addresses" checked /> Адреса (включая топонимы)</label>
+              <label><input type="checkbox" name="types" value="emails" checked /> Адреса электронной почты</label>
+              <label><input type="checkbox" name="types" value="phones" checked /> Номера телефонов</label>
+            </div>
+            <div class="category">
+              <h4>Организации</h4>
+              <label><input type="checkbox" name="types" value="organization_names" checked /> Наименования организаций</label>
+              <label><input type="checkbox" name="types" value="organization_details" checked /> Реквизиты организацией</label>
+            </div>
+            <div class="category">
+              <h4>Документы</h4>
+              <label><input type="checkbox" name="types" value="contracts" checked /> Номера и даты договоров</label>
+              <label><input type="checkbox" name="types" value="poa" checked /> Номера и даты доверенностей</label>
+            </div>
+            <div class="category">
+              <h4>Финансы</h4>
+              <label><input type="checkbox" name="types" value="bank_details" checked /> Банковские реквизиты</label>
+              <label><input type="checkbox" name="types" value="amounts" checked /> Суммы денег</label>
+            </div>
+            <div class="category">
+              <h4>Прочее</h4>
+              <label><input type="checkbox" name="types" value="arbitrary_dates" checked /> Произвольные даты</label>
+              <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
+            </div>
+          </div>
           <button type="button" id="save">Сохранить</button>
         </div>
       </details>
