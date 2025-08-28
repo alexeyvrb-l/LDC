@@ -64,3 +64,15 @@ def test_payment_amount():
     result = cleaner.mask_text(text, cleaner.ALL_TYPES)
     assert result.startswith('Платёж: [MASKED]')
 
+
+def test_date_with_angle_quotes():
+    text = '«19» августа 2025 года'
+    result = cleaner.mask_text(text, cleaner.ALL_TYPES)
+    assert result == '[DATE] года'
+
+
+def test_url_masking():
+    text = 'Посетите www.inpglooo.com для информации'
+    result = cleaner.mask_text(text, cleaner.ALL_TYPES)
+    assert result == 'Посетите [MASKED] для информации'
+

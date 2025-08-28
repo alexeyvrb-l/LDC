@@ -110,6 +110,7 @@ def _restore_whitelist(text: str, markers: Dict[str, str]) -> str:
 # --- Regex patterns ---
 RE_EMAIL = re.compile(r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b')
 RE_DOMAIN_ONLY = re.compile(r'(?i)(?<!\S)@[\w.-]+\.[A-Z]{2,}(?!\S)')
+RE_URL = re.compile(r'(?i)\b(?:https?://|www\.)[\w.-]+\.[A-Z]{2,}(?:/[\w./?%&=+-]*)?')
 RE_PHONE = re.compile(r'(?:(?:(?:\+7|8)\s?)?\(?\d{3}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2})')
 RE_PASSPORT = re.compile(r'\b\d{4}\s?\d{6}\b')
 RE_SNILS = re.compile(r'\b\d{3}-\d{3}-\d{3}\s?\d{2}\b')
@@ -128,7 +129,10 @@ RE_AMOUNT_CTX = re.compile(r'(?i)(?P<prefix>\b(стоимость|цена|ст�
 RE_DATE_NUMERIC = re.compile(r'\b(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{2}|\d{4})|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?:[T\s]\d{2}:\d{2}:\d{2})?\b')
 # Даты с названиями месяцев ("дд" месяц гг)
 _MONTHS = "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря"
-RE_DATE_TEXT = re.compile(rf'(?<!\d)"?\d{{1,2}}"?(?:\s|\u00A0)?(?:{_MONTHS})(?:\s|\u00A0)?\d{{2,4}}\b', re.I)
+RE_DATE_TEXT = re.compile(
+    rf'(?<!\d)["«»“”]?\d{{1,2}}["«»“”]?(?:\s|\u00A0)?(?:{_MONTHS})(?:\s|\u00A0)?\d{{2,4}}\b',
+    re.I,
+)
 
 # Договор/Доверенность «№ … от дд.мм.гггг»
 RE_CONTRACT = re.compile(rf'(?i)\b((?:договор|контракт)|{RE_WL_MARK.pattern})\s*№\s*([A-Za-zА-Яа-я0-9\-_/]+)(\s*от\s*(\d{{2}}\.\d{{2}}\.\d{{4}}))?')
@@ -407,6 +411,7 @@ def mask_identifiers(text: str, mask_keys: Set[str]) -> str:
     if 'EMAIL' in mask_keys:
         text = RE_EMAIL.sub(MASKS['EMAIL'], text)
         text = RE_DOMAIN_ONLY.sub(MASKS['EMAIL'], text)
+        text = RE_URL.sub(MASKS['EMAIL'], text)
     if 'PHONE' in mask_keys:
         text = RE_PHONE.sub(MASKS['PHONE'], text)
     if 'PASSPORT' in mask_keys:
