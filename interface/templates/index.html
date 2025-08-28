@@ -10,35 +10,11 @@
 <body>
   <div class="wrap">
     <div class="title-row">
-      <h1>LexClean <span class="version">v 0.7</span></h1>
-      <details id="description">
-        <summary>Описание</summary>
-        <div class="content">
-          <p>LexClean v 0.7</p>
-          <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ‑системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
-          <h3>Скрываемые данные</h3>
-          <ul>
-            <li>Даты</li>
-            <li>ФИО</li>
-            <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
-            <li>Наименования организаций</li>
-            <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
-            <li>Адреса (проживания, регистрация, юридический итп)</li>
-            <li>Email</li>
-            <li>Номера телефонов</li>
-            <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
-          </ul>
-          <h3>Ограничения</h3>
-          <ul>
-            <li>Поддерживаемые форматы: DOCX, PDF, TXT</li>
-            <li>Максимальный размер файла: до 20 МБ</li>
-            <li>Не корректирует формат документа (страницы могут смещаться)</li>
-            <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
-          </ul>
-          <h3>Дисклеймер</h3>
-          <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
-        </div>
-      </details>
+      <div class="title-block">
+        <h1>LexClean <span class="version">v 0.7</span></h1>
+        <p class="tagline">Скрывайте чувствительные данные перед отправкой в ИИ</p>
+      </div>
+      <a href="#" id="open-description" class="info-link" aria-label="Описание">&#9432;</a>
     </div>
     <p>Загрузите файл (DOCX / TXT / EML) — получите очищенный файл обратно.</p>
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
@@ -46,23 +22,64 @@
         <input type="file" name="file" id="file" required />
       </div>
       <input type="hidden" name="profile" value="generic" />
-      <button type="submit">Очистить</button>
+      <button type="submit" class="btn-primary">Очистить</button>
       <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ.</p>
       <details class="settings">
         <summary>Настройки</summary>
         <div class="content">
-          {% for val, label in data_types %}
-          <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
-          {% endfor %}
-          <label style="margin-top:1em"><input type="checkbox" name="remove_images" /> Удалять изображения</label>
-          <p style="margin-top:1em">
+          <div class="select-toggles">
             <label><input type="checkbox" id="select_all" /> Выделить всё</label>
             <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
-          </p>
-          <button type="button" id="save">Сохранить</button>
+          </div>
+          {% set categories = {
+            'Персональные данные': ['arbitrary_dates','person_names','birth_dates','passport_data','addresses'],
+            'Контакты': ['emails','phones'],
+            'Организации': ['organization_names','organization_details'],
+            'Финансы': ['bank_details','amounts'],
+            'Документы': ['contracts','poa']
+          } %}
+          {% for category, keys in categories.items() %}
+          <fieldset class="category">
+            <legend>{{ category }}</legend>
+            {% for val, label in data_types if val in keys %}
+            <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
+            {% endfor %}
+          </fieldset>
+          {% endfor %}
+          <label class="remove-images"><input type="checkbox" name="remove_images" /> Удалять изображения</label>
+          <button type="button" id="save" class="btn-primary">Сохранить</button>
         </div>
       </details>
     </form>
+  </div>
+  <div id="description-modal" class="modal" aria-hidden="true">
+    <div class="modal-content">
+      <button type="button" id="close-description" class="close-modal" aria-label="Закрыть">×</button>
+      <p>LexClean v 0.7</p>
+      <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ‑системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
+      <h3>Скрываемые данные</h3>
+      <ul>
+        <li>Даты</li>
+        <li>ФИО</li>
+        <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
+        <li>Наименования организаций</li>
+        <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
+        <li>Адреса (проживания, регистрация, юридический итп)</li>
+        <li>Email</li>
+        <li>Номера телефонов</li>
+        <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
+        <li>Изображения</li>
+      </ul>
+      <h3>Ограничения</h3>
+      <ul>
+        <li>Поддерживаемые форматы: DOCX / TXT / EML</li>
+        <li>Максимальный размер файла: до 20 МБ</li>
+        <li>Не корректирует формат документа (страницы могут смещаться)</li>
+        <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
+      </ul>
+      <h3>Дисклеймер</h3>
+      <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
+    </div>
   </div>
   <footer>by INP legal team</footer>
   <script>
@@ -91,19 +108,39 @@
         selectAll.checked = false;
       }
     });
-    deselectAll.addEventListener('change', () => {
-      if (deselectAll.checked) {
-        optionCheckboxes.forEach(cb => cb.checked = false);
-        selectAll.checked = false;
-        deselectAll.checked = false;
-      }
-    });
-    saveBtn.addEventListener('click', save);
-    load();
-  </script>
-  <script>
-    const dropZone = document.getElementById('drop_zone');
-    const fileInput = document.getElementById('file');
+  deselectAll.addEventListener('change', () => {
+    if (deselectAll.checked) {
+      optionCheckboxes.forEach(cb => cb.checked = false);
+      selectAll.checked = false;
+      deselectAll.checked = false;
+    }
+  });
+  saveBtn.addEventListener('click', save);
+  load();
+</script>
+<script>
+  const openDesc = document.getElementById('open-description');
+  const modal = document.getElementById('description-modal');
+  const closeDesc = document.getElementById('close-description');
+  openDesc.addEventListener('click', e => {
+    e.preventDefault();
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+  });
+  closeDesc.addEventListener('click', () => {
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden', 'true');
+  });
+  modal.addEventListener('click', e => {
+    if (e.target === modal) {
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+  });
+</script>
+<script>
+  const dropZone = document.getElementById('drop_zone');
+  const fileInput = document.getElementById('file');
 
     ['dragenter', 'dragover'].forEach(evt => {
       dropZone.addEventListener(evt, e => {
