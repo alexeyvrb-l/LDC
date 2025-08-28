@@ -10,11 +10,16 @@ button { padding: 8px 16px; }
 .hint { color: #666; flex-basis: 100%; }
 .settings { margin-top: 24px; flex-basis: 100%; }
 .settings > summary { cursor: pointer; }
-.settings .content { display: none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 12px; font-size: 0.9em; }
-.settings[open] .content { display: grid; }
+.settings .content { display: none; flex-direction: column; gap: 12px; font-size: 0.9em; }
+.settings[open] .content { display: flex; }
 .settings .content label { display: block; }
-.settings .content p { grid-column: 1 / -1; }
-.settings .content button { width: fit-content; grid-column: 1 / -1; }
+.select-actions { display: flex; gap: 12px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #ccc; }
+.categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.category { border: 1px solid #ddd; border-radius: 4px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.category h4 { margin: 0 0 8px; font-size: 0.95em; }
+.settings .content button { width: fit-content; }
+#save { background-color: #1976d2; color: #fff; border: none; border-radius: 4px; font-weight: 600; }
+#save:hover { background-color: #145a96; }
 #description > summary { cursor: pointer; }
 #description .content { display: none; }
 #description[open] .content { display: block; margin-top: 8px; }
