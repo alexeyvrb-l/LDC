@@ -28,15 +28,16 @@
         <summary>Настройки</summary>
         <div class="content">
           <div class="select-toggles">
-            <label><input type="checkbox" id="select_all" /> Выделить всё</label>
-            <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
+            <button type="button" id="select_all">Выделить всё</button>
+            <button type="button" id="deselect_all">Снять все выделения</button>
           </div>
           {% set categories = {
-            'Персональные данные': ['arbitrary_dates','person_names','birth_dates','passport_data','addresses'],
-            'Контакты': ['emails','phones'],
+            'Персональные данные': ['person_names','birth_dates','passport_data'],
+            'Контактная информация': ['addresses','emails','phones'],
             'Организации': ['organization_names','organization_details'],
+            'Документы': ['contracts','poa'],
             'Финансы': ['bank_details','amounts'],
-            'Документы': ['contracts','poa']
+            'Прочее': ['arbitrary_dates']
           } %}
           {% for category, keys in categories.items() %}
           <fieldset class="category">
@@ -44,10 +45,12 @@
             {% for val, label in data_types if val in keys %}
             <label><input type="checkbox" name="types" value="{{ val }}" checked /> {{ label }}</label>
             {% endfor %}
+            {% if category == 'Прочее' %}
+            <label class="remove-images"><input type="checkbox" name="remove_images" /> Удалять изображения</label>
+            {% endif %}
           </fieldset>
           {% endfor %}
-          <label class="remove-images"><input type="checkbox" name="remove_images" /> Удалять изображения</label>
-          <button type="button" id="save" class="btn-primary">Сохранить</button>
+          <button type="button" id="save" class="btn-save">Сохранить</button>
         </div>
       </details>
     </form>
@@ -107,23 +110,17 @@
       localStorage.setItem('ldc_remove_images', removeImages.checked);
       alert('Сохранено');
     }
-    selectAll.addEventListener('change', () => {
-      if (selectAll.checked) {
-        optionCheckboxes.forEach(cb => cb.checked = true);
-        deselectAll.checked = false;
-        selectAll.checked = false;
-      }
+    selectAll.addEventListener('click', () => {
+      optionCheckboxes.forEach(cb => cb.checked = true);
+      removeImages.checked = true;
     });
-  deselectAll.addEventListener('change', () => {
-    if (deselectAll.checked) {
+    deselectAll.addEventListener('click', () => {
       optionCheckboxes.forEach(cb => cb.checked = false);
-      selectAll.checked = false;
-      deselectAll.checked = false;
-    }
-  });
-  saveBtn.addEventListener('click', save);
-  load();
-</script>
+      removeImages.checked = false;
+    });
+    saveBtn.addEventListener('click', save);
+    load();
+  </script>
   <script>
     const openDesc = document.getElementById('open-description');
     const modal = document.getElementById('description-modal');
