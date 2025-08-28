@@ -20,6 +20,7 @@ button { padding: 8px 16px; }
 .settings .content button { width: fit-content; }
 #save { background-color: #1976d2; color: #fff; border: none; border-radius: 4px; font-weight: 600; }
 #save:hover { background-color: #145a96; }
+#description { margin-top: 24px; flex-basis: 100%; }
 #description > summary { cursor: pointer; }
 #description .content { display: none; }
 #description[open] .content { display: block; margin-top: 8px; }
