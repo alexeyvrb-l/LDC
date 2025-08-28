@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <title>LexClean</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
   <div class="wrap">
@@ -14,7 +14,7 @@
         <h1>LexClean <span class="version">v 0.7</span></h1>
         <p class="tagline">Скрывайте чувствительные данные перед отправкой в ИИ</p>
       </div>
-      <a href="#" id="open-description" class="info-link" aria-label="Описание">&#9432;</a>
+      <button type="button" id="open-description" class="info-link" aria-label="Описание">&#9432;</button>
     </div>
     <p>Загрузите файл (DOCX / TXT / EML) — получите очищенный файл обратно.</p>
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
@@ -52,35 +52,41 @@
       </details>
     </form>
   </div>
-  <div id="description-modal" class="modal" aria-hidden="true">
+    <div id="description-modal" class="modal" aria-hidden="true" hidden role="dialog" aria-modal="true" aria-labelledby="description-title">
     <div class="modal-content">
       <button type="button" id="close-description" class="close-modal" aria-label="Закрыть">×</button>
-      <p>LexClean v 0.7</p>
+      <h2 id="description-title" tabindex="-1">LexClean v 0.7</h2>
       <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ‑системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
-      <h3>Скрываемые данные</h3>
-      <ul>
-        <li>Даты</li>
-        <li>ФИО</li>
-        <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
-        <li>Наименования организаций</li>
-        <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
-        <li>Адреса (проживания, регистрация, юридический итп)</li>
-        <li>Email</li>
-        <li>Номера телефонов</li>
-        <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
-        <li>Изображения</li>
-      </ul>
-      <h3>Ограничения</h3>
-      <ul>
-        <li>Поддерживаемые форматы: DOCX / TXT / EML</li>
-        <li>Максимальный размер файла: до 20 МБ</li>
-        <li>Не корректирует формат документа (страницы могут смещаться)</li>
-        <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
-      </ul>
-      <h3>Дисклеймер</h3>
-      <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
+      <details>
+        <summary>Скрываемые данные</summary>
+        <ul>
+          <li>Даты</li>
+          <li>ФИО</li>
+          <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
+          <li>Наименования организаций</li>
+          <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
+          <li>Адреса (проживания, регистрация, юридический итп)</li>
+          <li>Email</li>
+          <li>Номера телефонов</li>
+          <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
+          <li>Изображения</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Ограничения</summary>
+        <ul>
+          <li>Поддерживаемые форматы: DOCX / TXT / EML</li>
+          <li>Максимальный размер файла: до 20 МБ</li>
+          <li>Не корректирует формат документа (страницы могут смещаться)</li>
+          <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Дисклеймер</summary>
+        <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
+      </details>
     </div>
-  </div>
+    </div>
   <footer>by INP legal team</footer>
   <script>
     const saveBtn = document.getElementById('save');
@@ -118,26 +124,36 @@
   saveBtn.addEventListener('click', save);
   load();
 </script>
-<script>
-  const openDesc = document.getElementById('open-description');
-  const modal = document.getElementById('description-modal');
-  const closeDesc = document.getElementById('close-description');
-  openDesc.addEventListener('click', e => {
-    e.preventDefault();
-    modal.classList.add('show');
-    modal.setAttribute('aria-hidden', 'false');
-  });
-  closeDesc.addEventListener('click', () => {
-    modal.classList.remove('show');
-    modal.setAttribute('aria-hidden', 'true');
-  });
-  modal.addEventListener('click', e => {
-    if (e.target === modal) {
+  <script>
+    const openDesc = document.getElementById('open-description');
+    const modal = document.getElementById('description-modal');
+    const closeDesc = document.getElementById('close-description');
+    const descriptionTitle = document.getElementById('description-title');
+    function openModal() {
+      modal.classList.add('show');
+      modal.removeAttribute('hidden');
+      modal.setAttribute('aria-hidden', 'false');
+      descriptionTitle.focus();
+    }
+    function closeModal() {
       modal.classList.remove('show');
       modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('hidden', '');
+      openDesc.focus();
     }
-  });
-</script>
+    openDesc.addEventListener('click', openModal);
+    closeDesc.addEventListener('click', closeModal);
+    modal.addEventListener('click', e => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !modal.hasAttribute('hidden')) {
+        closeModal();
+      }
+    });
+  </script>
 <script>
   const dropZone = document.getElementById('drop_zone');
   const fileInput = document.getElementById('file');
