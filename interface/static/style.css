@@ -17,7 +17,8 @@ h1 { margin-top: 0; color: var(--color-accent); }
 .title-block { flex: 1; display: flex; flex-direction: column; }
 .version { font-size: 0.9em; color: #555; margin-left: 8px; }
 .tagline { margin: 4px 0 0; }
-.info-link { margin-left: auto; text-decoration: none; color: var(--color-accent); font-size: 1.4em; }
+.info-link { margin-left: auto; text-decoration: none; color: var(--color-accent); font-size: 1.4em; background: none; border: none; padding: 0; }
+.info-link:hover { color: var(--color-accent-hover); }
 
 form { margin: 16px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 input[type=file] { flex: 1; }
@@ -88,3 +89,13 @@ footer { margin-top: 40px; text-align: center; font-size: 0.8em; color: var(--co
 }
 
 a { color: var(--color-accent); }
+
+.modal-content details {
+  margin: 12px 0;
+}
+
+.modal-content details summary {
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--color-accent);
+}
