@@ -13,13 +13,11 @@
     <span class="logo-name">LexClean</span>
     <span class="version">v0.7</span>
   </div>
-  <div class="right">
-    <button id="side_toggle" class="side-toggle">☰</button>
-  </div>
+  <div class="right"></div>
 </header>
-<main>
-  <form id="form" enctype="multipart/form-data" method="post" action="/clean" class="page">
-    <div class="main">
+<main class="container">
+  <div class="left-col">
+    <form id="form" enctype="multipart/form-data" method="post" action="/clean">
       <div class="card upload-card">
         <h2>Загрузите файл</h2>
         <p class="sub">DOCX / TXT / EML • лимит 20 МБ</p>
@@ -32,64 +30,63 @@
         <button type="submit" class="primary">Очистить</button>
         <p class="hint">Данные не сохраняются.</p>
       </div>
-    </div>
-    <div class="side">
-      <div class="side-tabs">
-        <button type="button" class="active" data-tab="description">Описание</button>
-        <button type="button" data-tab="settings">Настройки</button>
-      </div>
-      <div class="side-pane card description active" id="description-pane">
-        <h2>О сервисе</h2>
-        <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
-
-        <h2>Скрываемые данные</h2>
-        <ul>
-          <li>Даты</li>
-          <li>ФИО</li>
-          <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
-          <li>Наименования организаций</li>
-          <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
-          <li>Адреса (проживания, регистрация, юридический итп)</li>
-          <li>Email</li>
-          <li>Номера телефонов</li>
-          <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
-          <li>Изображения</li>
-        </ul>
-
-        <h2>Ограничения</h2>
-        <ul>
-          <li>Поддерживаемые форматы: DOCX, TXT, EML</li>
-          <li>Максимальный размер файла: до 20 МБ</li>
-          <li>Не корректирует формат документа (страницы могут смещаться)</li>
-          <li>Не корректирует название файла</li>
-          <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
-        </ul>
-
-        <h2>Дисклеймер</h2>
-        <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
-      </div>
-      <div class="side-pane card settings" id="settings-pane">
-        <div class="settings-actions">
-          <button type="button" id="select_all" class="text-btn">Выделить всё</button>
-          <button type="button" id="deselect_all" class="text-btn">Снять все выделения</button>
-        </div>
-        {% for group, items in data_groups %}
-        <fieldset class="checkbox-group">
-          <legend>{{ group }}</legend>
-          <div class="checkbox-grid">
-            {% for value, label in items %}
-            <label><input type="checkbox" name="types" value="{{ value }}" checked /> {{ label }}</label>
-            {% endfor %}
-            {% if group == 'Прочее' %}
-            <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
-            {% endif %}
+      <details class="settings">
+        <summary>Настройки</summary>
+        <div class="settings-content">
+          <div class="settings-actions">
+            <button type="button" id="select_all" class="text-btn">Выделить всё</button>
+            <button type="button" id="deselect_all" class="text-btn">Снять все выделения</button>
           </div>
-        </fieldset>
-        {% endfor %}
-        <button type="button" id="save" class="primary">Сохранить</button>
-      </div>
+          {% for group, items in data_groups %}
+          <fieldset class="checkbox-group">
+            <legend>{{ group }}</legend>
+            <div class="checkbox-grid">
+              {% for value, label in items %}
+              <label><input type="checkbox" name="types" value="{{ value }}" checked /> {{ label }}</label>
+              {% endfor %}
+              {% if group == 'Прочее' %}
+              <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
+              {% endif %}
+            </div>
+          </fieldset>
+          {% endfor %}
+          <button type="button" id="save" class="primary">Сохранить</button>
+        </div>
+      </details>
+    </form>
+  </div>
+  <div class="right-col">
+    <div class="card">
+      <h2>О сервисе</h2>
+      <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
+
+      <h2>Скрываемые данные</h2>
+      <ul>
+        <li>Даты</li>
+        <li>ФИО</li>
+        <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
+        <li>Наименования организаций</li>
+        <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
+        <li>Адреса (проживания, регистрация, юридический итп)</li>
+        <li>Email</li>
+        <li>Номера телефонов</li>
+        <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
+        <li>Изображения</li>
+      </ul>
+
+      <h2>Ограничения</h2>
+      <ul>
+        <li>Поддерживаемые форматы: DOCX, TXT, EML</li>
+        <li>Максимальный размер файла: до 20 МБ</li>
+        <li>Не корректирует формат документа (страницы могут смещаться)</li>
+        <li>Не корректирует название файла</li>
+        <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
+      </ul>
+
+      <h2>Дисклеймер</h2>
+      <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
     </div>
-  </form>
+  </div>
 </main>
 <footer>by INP legal team</footer>
 <script>
@@ -142,26 +139,6 @@
 
   dropZone.addEventListener('drop', e => {
     fileInput.files = e.dataTransfer.files;
-  });
-
-  const tabs = Array.from(document.querySelectorAll('.side-tabs button'));
-  const panes = {
-    description: document.getElementById('description-pane'),
-    settings: document.getElementById('settings-pane')
-  };
-  tabs.forEach(btn => {
-    btn.addEventListener('click', () => {
-      tabs.forEach(b => b.classList.remove('active'));
-      Object.values(panes).forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      panes[btn.dataset.tab].classList.add('active');
-    });
-  });
-
-  const side = document.querySelector('.side');
-  const sideToggle = document.getElementById('side_toggle');
-  sideToggle.addEventListener('click', () => {
-    side.classList.toggle('open');
   });
 </script>
 </body>
