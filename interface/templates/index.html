@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
@@ -8,152 +7,135 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <div class="wrap">
-    <div class="title-row">
-      <h1>LexClean <span class="version">v 0.7</span></h1>
-    </div>
-    <p>Загрузите файл (DOCX / TXT / EML) — получите очищенный файл обратно.</p>
+<header class="header">
+  <div class="left">
+    <span class="logo-icon"></span>
+    <span class="logo-name">LexClean</span>
+    <span class="version">v0.7</span>
+  </div>
+  <div class="right"></div>
+</header>
+<main class="container">
+  <div class="left-col">
     <form id="form" enctype="multipart/form-data" method="post" action="/clean">
-      <div id="drop_zone">
-        <input type="file" name="file" id="file" required />
+      <div class="card upload-card">
+        <h2>Загрузите файл</h2>
+        <p class="sub">DOCX / TXT / EML • лимит 20 МБ</p>
+        <div id="drop_zone" class="drop-zone">
+          <span class="icon">📄</span>
+          <span class="text">Перетащите файл сюда или кликните для выбора на диске</span>
+          <input type="file" name="file" id="file" required />
+        </div>
+        <input type="hidden" name="profile" value="generic" />
+        <button type="submit" class="primary">Очистить</button>
+        <p class="hint">Данные не сохраняются.</p>
       </div>
-      <input type="hidden" name="profile" value="generic" />
-      <button type="submit">Очистить</button>
-      <p class="hint">Данные не сохраняются. Лимит размера: 20 МБ.</p>
       <details class="settings">
         <summary>Настройки</summary>
-        <div class="content">
-          <p class="select-actions">
-            <label><input type="checkbox" id="select_all" /> Выделить всё</label>
-            <label><input type="checkbox" id="deselect_all" /> Снять все выделения</label>
-          </p>
-          <div class="categories">
-            <div class="category">
-              <h4>Персональные данные</h4>
-              <label><input type="checkbox" name="types" value="person_names" checked /> Имена физических лиц</label>
-              <label><input type="checkbox" name="types" value="birth_dates" checked /> Даты рождения</label>
-              <label><input type="checkbox" name="types" value="passport_data" checked /> Паспортные данные</label>
-            </div>
-            <div class="category">
-              <h4>Контактная информация</h4>
-              <label><input type="checkbox" name="types" value="addresses" checked /> Адреса (включая топонимы)</label>
-              <label><input type="checkbox" name="types" value="emails" checked /> Адреса электронной почты</label>
-              <label><input type="checkbox" name="types" value="phones" checked /> Номера телефонов</label>
-            </div>
-            <div class="category">
-              <h4>Организации</h4>
-              <label><input type="checkbox" name="types" value="organization_names" checked /> Наименования организаций</label>
-              <label><input type="checkbox" name="types" value="organization_details" checked /> Реквизиты организацией</label>
-            </div>
-            <div class="category">
-              <h4>Документы</h4>
-              <label><input type="checkbox" name="types" value="contracts" checked /> Номера и даты договоров</label>
-              <label><input type="checkbox" name="types" value="poa" checked /> Номера и даты доверенностей</label>
-            </div>
-            <div class="category">
-              <h4>Финансы</h4>
-              <label><input type="checkbox" name="types" value="bank_details" checked /> Банковские реквизиты</label>
-              <label><input type="checkbox" name="types" value="amounts" checked /> Суммы денег</label>
-            </div>
-            <div class="category">
-              <h4>Прочее</h4>
-              <label><input type="checkbox" name="types" value="arbitrary_dates" checked /> Произвольные даты</label>
-              <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
-            </div>
+        <div class="settings-content">
+          <div class="settings-actions">
+            <button type="button" id="select_all" class="text-btn">Выделить всё</button>
+            <button type="button" id="deselect_all" class="text-btn">Снять все выделения</button>
           </div>
-          <button type="button" id="save">Сохранить</button>
-        </div>
-      </details>
-      <details id="description">
-        <summary>Описание</summary>
-        <div class="content">
-          <p>LexClean v 0.7</p>
-          <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ‑системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
-          <h3>Скрываемые данные</h3>
-          <ul>
-            <li>Даты</li>
-            <li>ФИО</li>
-            <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
-            <li>Наименования организаций</li>
-            <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
-            <li>Адреса (проживания, регистрация, юридический итп)</li>
-            <li>Email</li>
-            <li>Номера телефонов</li>
-            <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
-            <li>Изображения</li>
-          </ul>
-          <h3>Ограничения</h3>
-          <ul>
-            <li>Поддерживаемые форматы: DOCX, TXT, EML</li>
-            <li>Максимальный размер файла: до 20 МБ</li>
-            <li>Не корректирует формат документа (страницы могут смещаться)</li>
-            <li>Не корректирует название файла</li>
-            <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
-          </ul>
-          <h3>Дисклеймер</h3>
-          <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
+          <div class="checkbox-grid">
+            {% for value, label in data_types %}
+            <label><input type="checkbox" name="types" value="{{ value }}" checked /> {{ label }}</label>
+            {% endfor %}
+            <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
+          </div>
+          <button type="button" id="save" class="primary">Сохранить</button>
         </div>
       </details>
     </form>
   </div>
-  <footer>by INP legal team</footer>
-  <script>
-    const saveBtn = document.getElementById('save');
-    const optionCheckboxes = Array.from(document.querySelectorAll('.settings input[type="checkbox"][name="types"]'));
-    const removeImages = document.querySelector('input[name="remove_images"]');
-    const selectAll = document.getElementById('select_all');
-    const deselectAll = document.getElementById('deselect_all');
-    function load() {
-      const saved = JSON.parse(localStorage.getItem('ldc_types') || 'null');
-      if (saved) {
-        optionCheckboxes.forEach(cb => cb.checked = saved.includes(cb.value));
-      }
-      removeImages.checked = JSON.parse(localStorage.getItem('ldc_remove_images') || 'false');
+  <div class="right-col">
+    <div class="card">
+      <h2>О сервисе</h2>
+      <p>Инструмент предварительной подготовки документов перед загрузкой в ИИ системы. Его цель — скрывать чувствительные и конфиденциальные сведения, чтобы обезопасить передачу данных в сторонние модели без риска утечки данных.</p>
+    </div>
+    <div class="card">
+      <h2>Скрываемые данные</h2>
+      <ul>
+        <li>Даты</li>
+        <li>ФИО</li>
+        <li>Паспортные данные (номер, орган выдачи, код подразделения, дата выдачи)</li>
+        <li>Наименования организаций</li>
+        <li>Реквизиты организаций (ИНН, ОГРН и др.)</li>
+        <li>Адреса (проживания, регистрация, юридический итп)</li>
+        <li>Email</li>
+        <li>Номера телефонов</li>
+        <li>Банковские реквизиты (БИК, счета, карты, UUID)</li>
+        <li>Изображения</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Ограничения</h2>
+      <ul>
+        <li>Поддерживаемые форматы: DOCX, TXT, EML</li>
+        <li>Максимальный размер файла: до 20 МБ</li>
+        <li>Не корректирует формат документа (страницы могут смещаться)</li>
+        <li>Не корректирует название файла</li>
+        <li>Не поддерживает шифрованные и защищённые паролем файлы</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Дисклеймер</h2>
+      <p>Результат обработки не гарантирует полного сокрытия всех чувствительных данных. Перед загрузкой в ИИ или публичным распространением рекомендуем вручную проверить обработанные документы на наличие конфиденциальной информации.</p>
+    </div>
+  </div>
+</main>
+<footer>by INP legal team</footer>
+<script>
+  const saveBtn = document.getElementById('save');
+  const optionCheckboxes = Array.from(document.querySelectorAll('.settings input[type="checkbox"][name="types"]'));
+  const removeImages = document.querySelector('input[name="remove_images"]');
+  const selectAll = document.getElementById('select_all');
+  const deselectAll = document.getElementById('deselect_all');
+
+  function load() {
+    const saved = JSON.parse(localStorage.getItem('ldc_types') || 'null');
+    if (saved) {
+      optionCheckboxes.forEach(cb => cb.checked = saved.includes(cb.value));
     }
-    function save() {
-      const selected = optionCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
-      localStorage.setItem('ldc_types', JSON.stringify(selected));
-      localStorage.setItem('ldc_remove_images', removeImages.checked);
-      alert('Сохранено');
-    }
-    selectAll.addEventListener('change', () => {
-      if (selectAll.checked) {
-        optionCheckboxes.forEach(cb => cb.checked = true);
-        deselectAll.checked = false;
-        selectAll.checked = false;
-      }
-    });
-    deselectAll.addEventListener('change', () => {
-      if (deselectAll.checked) {
-        optionCheckboxes.forEach(cb => cb.checked = false);
-        selectAll.checked = false;
-        deselectAll.checked = false;
-      }
-    });
-    saveBtn.addEventListener('click', save);
-    load();
-  </script>
-  <script>
-    const dropZone = document.getElementById('drop_zone');
-    const fileInput = document.getElementById('file');
+    removeImages.checked = JSON.parse(localStorage.getItem('ldc_remove_images') || 'false');
+  }
 
-    ['dragenter', 'dragover'].forEach(evt => {
-      dropZone.addEventListener(evt, e => {
-        e.preventDefault();
-        dropZone.classList.add('dragover');
-      });
-    });
+  function save() {
+    const selected = optionCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
+    localStorage.setItem('ldc_types', JSON.stringify(selected));
+    localStorage.setItem('ldc_remove_images', removeImages.checked);
+    alert('Сохранено');
+  }
 
-    ['dragleave', 'drop'].forEach(evt => {
-      dropZone.addEventListener(evt, e => {
-        e.preventDefault();
-        dropZone.classList.remove('dragover');
-      });
-    });
+  selectAll.addEventListener('click', () => {
+    optionCheckboxes.forEach(cb => cb.checked = true);
+  });
+  deselectAll.addEventListener('click', () => {
+    optionCheckboxes.forEach(cb => cb.checked = false);
+  });
+  saveBtn.addEventListener('click', save);
+  load();
 
-    dropZone.addEventListener('drop', e => {
-      fileInput.files = e.dataTransfer.files;
+  const dropZone = document.getElementById('drop_zone');
+  const fileInput = document.getElementById('file');
+
+  ['dragenter', 'dragover'].forEach(evt => {
+    dropZone.addEventListener(evt, e => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
     });
-  </script>
+  });
+
+  ['dragleave', 'drop'].forEach(evt => {
+    dropZone.addEventListener(evt, e => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+    });
+  });
+
+  dropZone.addEventListener('drop', e => {
+    fileInput.files = e.dataTransfer.files;
+  });
+</script>
 </body>
 </html>
