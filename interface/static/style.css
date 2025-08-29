@@ -147,6 +147,21 @@ body {
   cursor: pointer;
   padding: 0;
 }
+
+.checkbox-group {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.checkbox-group + .checkbox-group {
+  margin-top: 8px;
+}
+
+.checkbox-group legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
 .checkbox-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
