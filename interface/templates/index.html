@@ -37,12 +37,19 @@
             <button type="button" id="select_all" class="text-btn">Выделить всё</button>
             <button type="button" id="deselect_all" class="text-btn">Снять все выделения</button>
           </div>
-          <div class="checkbox-grid">
-            {% for value, label in data_types %}
-            <label><input type="checkbox" name="types" value="{{ value }}" checked /> {{ label }}</label>
-            {% endfor %}
-            <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
-          </div>
+          {% for group, items in data_groups %}
+          <fieldset class="checkbox-group">
+            <legend>{{ group }}</legend>
+            <div class="checkbox-grid">
+              {% for value, label in items %}
+              <label><input type="checkbox" name="types" value="{{ value }}" checked /> {{ label }}</label>
+              {% endfor %}
+              {% if group == 'Прочее' %}
+              <label><input type="checkbox" name="remove_images" /> Удалять изображения</label>
+              {% endif %}
+            </div>
+          </fieldset>
+          {% endfor %}
           <button type="button" id="save" class="primary">Сохранить</button>
         </div>
       </details>

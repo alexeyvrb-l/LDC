@@ -30,26 +30,59 @@ os.makedirs(TMP_DIR, exist_ok=True)
 
 SUPPORTED = ("docx", "txt", "eml")
 
-DATA_TYPES = [
-    ("arbitrary_dates", "Произвольные даты"),
-    ("person_names", "Имена физических лиц"),
-    ("organization_names", "Наименования организаций"),
-    ("addresses", "Адреса (включая топонимы)"),
-    ("emails", "Адреса электронной почты"),
-    ("phones", "Номера телефонов"),
-    ("passport_data", "Паспортные данные"),
-    ("birth_dates", "Даты рождения"),
-    ("organization_details", "Реквизиты организацией"),
-    ("bank_details", "Банковские реквизиты"),
-    ("amounts", "Суммы денег"),
-    ("contracts", "Номера и даты договоров"),
-    ("poa", "Номера и даты доверенностей"),
+DATA_GROUPS = [
+    (
+        "Персональные данные",
+        [
+            ("person_names", "Имена физических лиц"),
+            ("birth_dates", "Даты рождения"),
+            ("passport_data", "Паспортные данные"),
+        ],
+    ),
+    (
+        "Контактная информация",
+        [
+            ("addresses", "Адреса (включая топонимы)"),
+            ("emails", "Адреса электронной почты"),
+            ("phones", "Номера телефонов"),
+        ],
+    ),
+    (
+        "Организации",
+        [
+            ("organization_names", "Наименования организаций"),
+            ("organization_details", "Реквизиты организацией"),
+        ],
+    ),
+    (
+        "Документы",
+        [
+            ("contracts", "Номера и даты договоров"),
+            ("poa", "Номера и даты доверенностей"),
+        ],
+    ),
+    (
+        "Финансы",
+        [
+            ("bank_details", "Банковские реквизиты"),
+            ("amounts", "Суммы денег"),
+        ],
+    ),
+    (
+        "Прочее",
+        [
+            ("arbitrary_dates", "Произвольные даты"),
+        ],
+    ),
 ]
 
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request, "supported": ", ".join(SUPPORTED), "data_types": DATA_TYPES})
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "supported": ", ".join(SUPPORTED), "data_groups": DATA_GROUPS},
+    )
 
 @app.post("/clean")
 async def clean(
