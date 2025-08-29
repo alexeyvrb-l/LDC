@@ -169,7 +169,8 @@ body {
 }
 .settings-content .primary { margin-top: 8px; }
 
-.right-col .card + .card { margin-top: 24px; }
+.right-col .card h2 { margin-top: 24px; }
+.right-col .card h2:first-child { margin-top: 0; }
 .right-col ul { padding-left: 20px; }
 
 footer {
